@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CostelloeLabs — Real Time Reactions Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --green:      #1a4a3a;
+      --green-bg:   #e8f0ed;
+      --gold:       #b8960c;
+      --text:       #111111;
+      --muted:      #555555;
+      --faint:      #999999;
+      --border:     #e0e0e0;
+      --bg:         #ffffff;
+      --off:        #f7f7f5;
+      --red:        #c0392b;
+      --red-bg:     #fdf0ee;
+      --radius:     6px;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); }
+
+    /* ── Nav ── */
+    .nav-links a { font-size:14px; font-weight:500; color:var(--muted); text-decoration:none; transition:color .15s; }
+    .nav-links a:hover { color:var(--green); }
+
+    /* ── Page ── */
+    .page { max-width:1100px; margin:0 auto; padding:48px 48px 80px; }
+
+    /* ── Labels ── */
+    .eyebrow { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:500; letter-spacing:.12em; text-transform:uppercase; color:var(--gold); margin-bottom:10px; }
+    .section-label { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--faint); margin-bottom:10px; }
+
+    /* ── Titles ── */
+    .page-title { font-size:clamp(28px,3.5vw,44px); font-weight:900; line-height:1.05; letter-spacing:-.03em; margin-bottom:10px; }
+    .page-sub { font-size:15px; color:var(--muted); line-height:1.6; max-width:520px; margin-bottom:24px; }
+    .pills { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:36px; }
+    .pill { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:500; color:var(--gold); border:1.5px solid var(--gold); border-radius:999px; padding:5px 14px; }
+
+    /* ── Series switcher ── */
+    .switcher { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:24px; }
+    .series-btn { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:500; background:var(--bg); border:1.5px solid var(--border); color:var(--muted); padding:6px 16px; border-radius:999px; cursor:pointer; transition:all .15s; }
+    .series-btn:hover { border-color:var(--green); color:var(--green); }
+    .series-btn.active { background:var(--green); border-color:var(--green); color:#fff; }
+
+    /* ── Stats ── */
+    .stats { display:grid; grid-template-columns:repeat(6,1fr); gap:1px; background:var(--border); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin-bottom:20px; }
+    .stat { background:var(--bg); padding:16px 18px; display:flex; flex-direction:column; gap:4px; }
+    .stat-label { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500; letter-spacing:.12em; text-transform:uppercase; color:var(--faint); }
+    .stat-value { font-size:20px; font-weight:800; letter-spacing:-.02em; color:var(--green); }
+    .stat-value.down { color:var(--red); }
+    .stat-value.neutral { color:var(--text); }
+
+    /* ── Chart card ── */
+    .chart-card { background:var(--bg); border:1px solid var(--border); border-radius:var(--radius); padding:28px; margin-bottom:16px; position:relative; min-height:320px; }
+    .chart-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:20px; }
+    .chart-name { font-size:16px; font-weight:800; letter-spacing:-.02em; margin-bottom:3px; }
+    .chart-meta { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--faint); }
+    .live-badge { display:flex; align-items:center; gap:6px; font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--green); }
+    .live-dot { width:7px; height:7px; border-radius:50%; background:var(--green); animation:blink 2s ease-in-out infinite; }
+    .chart-overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--faint); border-radius:var(--radius); background:var(--bg); }
+
+    /* ── Divider ── */
+    .section-divider { border:none; border-top:1px solid var(--border); margin:56px 0 48px; }
+
+    /* ── Calendar ── */
+    .cal-wrap { display:grid; grid-template-columns:1fr 280px; gap:16px; margin-bottom:20px; }
+    .cal-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:20px; }
+    .cal-nav { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+    .cal-nav-btn { font-family:'JetBrains Mono',monospace; font-size:12px; background:none; border:1px solid var(--border); color:var(--muted); padding:5px 12px; border-radius:var(--radius); cursor:pointer; transition:all .15s; }
+    .cal-nav-btn:hover { border-color:var(--green); color:var(--green); }
+    .cal-month-label { font-size:15px; font-weight:800; letter-spacing:-.01em; }
+    .cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; }
+    .cal-dow { font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); text-align:center; padding:4px 0 8px; }
+    .cal-day { min-height:52px; border-radius:var(--radius); padding:4px; cursor:default; position:relative; border:1px solid transparent; }
+    .cal-day.has-event { cursor:pointer; border-color:var(--border); background:var(--off); }
+    .cal-day.has-event:hover { border-color:var(--green); background:var(--green-bg); }
+    .cal-day.selected { border-color:var(--green); background:var(--green-bg); }
+    .cal-day.other-month { opacity:.3; }
+    .cal-day-num { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted); margin-bottom:3px; }
+    .cal-day.has-event .cal-day-num { color:var(--text); font-weight:600; }
+    .cal-dots { display:flex; flex-wrap:wrap; gap:2px; }
+    .cal-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+    .dot-CPI    { background:#1a4a3a; }
+    .dot-NFP    { background:#b8960c; }
+    .dot-FOMC   { background:#c0392b; }
+    .dot-OTHER  { background:#6c3483; }
+
+    /* ── Event sidebar ── */
+    .cal-sidebar { display:flex; flex-direction:column; gap:8px; }
+    .cal-sidebar-title { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--faint); margin-bottom:4px; }
+    .cal-event-item { border:1.5px solid var(--border); border-radius:var(--radius); padding:12px 14px; cursor:pointer; transition:all .15s; background:var(--bg); }
+    .cal-event-item:hover { border-color:var(--green); background:var(--green-bg); }
+    .cal-event-item.active { border-color:var(--green); background:var(--green-bg); }
+    .cei-type { font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:.12em; text-transform:uppercase; color:var(--gold); margin-bottom:3px; }
+    .cei-name { font-size:12px; font-weight:700; margin-bottom:4px; }
+    .cei-meta { display:flex; gap:10px; }
+    .cei-val { font-family:'JetBrains Mono',monospace; font-size:10px; }
+    .cei-surprise.pos { color:var(--green); font-weight:600; }
+    .cei-surprise.neg { color:var(--red); font-weight:600; }
+    .cei-surprise.neu { color:var(--muted); }
+
+    /* ── Type legend ── */
+    .type-legend { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:14px; align-items:center; }
+    .legend-item { display:flex; align-items:center; gap:5px; font-family:'JetBrains Mono',monospace; font-size:11px; cursor:pointer; padding:4px 10px; border-radius:999px; border:1.5px solid var(--border); transition:all .15s; color:var(--muted); }
+    .legend-item:hover { border-color:var(--green); color:var(--green); }
+    .legend-item.active { border-color:var(--green); background:var(--green-bg); color:var(--green); font-weight:600; }
+    .legend-dot { width:8px; height:8px; border-radius:50%; }
+    .pos { color:var(--green); }
+    .neg { color:var(--red); }
+    .neu { color:var(--muted); }
+
+    /* ── Reaction panel ── */
+    .reaction-panel { display:none; }
+    .reaction-panel.visible { display:block; }
+    .event-summary { display:flex; gap:0; background:var(--off); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin-bottom:20px; flex-wrap:wrap; }
+    .es-item { padding:16px 24px; display:flex; flex-direction:column; gap:4px; border-right:1px solid var(--border); }
+    .es-item:last-child { border-right:none; }
+    .es-label { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--faint); }
+    .es-value { font-size:18px; font-weight:800; letter-spacing:-.02em; }
+
+    /* ── Asset cards ── */
+    .asset-cards { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-bottom:20px; }
+    .asset-card { border:1px solid var(--border); border-radius:var(--radius); padding:14px 16px; background:var(--bg); }
+    .ac-label { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); margin-bottom:6px; }
+    .ac-pct { font-size:22px; font-weight:800; letter-spacing:-.02em; margin-bottom:4px; }
+    .ac-detail { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); }
+    .ac-up { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; }
+    .ac-down { color:var(--red); background:var(--red-bg); border-color:#f0c8c4; }
+
+    /* ── Status bar ── */
+    .status-bar { display:flex; align-items:center; justify-content:space-between; padding-top:14px; border-top:1px solid var(--border); }
+    .status { display:flex; align-items:center; gap:8px; font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--faint); }
+    .sdot { width:6px; height:6px; border-radius:50%; background:var(--green); animation:blink 2s ease-in-out infinite; }
+    .sdot.off { background:var(--border); animation:none; }
+    .sdot.err { background:var(--red); animation:none; }
+
+    /* ── AI section ── */
+    .ai-section { margin-top:24px; border:1.5px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+    .ai-header { display:flex; align-items:center; justify-content:space-between; padding:20px 24px; border-bottom:1px solid var(--border); background:var(--off); }
+    .ai-btn { font-family:'JetBrains Mono',monospace; font-size:13px; font-weight:500; background:var(--green); color:#fff; border:none; padding:10px 24px; border-radius:999px; cursor:pointer; transition:all .15s; white-space:nowrap; }
+    .ai-btn:hover { background:#0f2d24; }
+    .ai-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+    .ai-output { padding:28px; font-size:15px; line-height:1.75; color:var(--text); min-height:100px; }
+    .ai-placeholder { color:var(--faint); font-style:italic; font-size:14px; }
+    .ai-cursor { display:inline-block; width:2px; height:1em; background:var(--green); margin-left:2px; animation:blink .7s ease-in-out infinite; vertical-align:text-bottom; }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+
+    @media(max-width:768px){
+        .page { padding:24px 20px 60px; }
+      .stats { grid-template-columns:repeat(3,1fr); }
+      .asset-cards { grid-template-columns:repeat(2,1fr); }
+      }
+    nav {
+      display:grid;
+      grid-template-columns:1fr auto 1fr;
+      align-items:center;
+      padding:0 40px;
+      height:64px;
+      border-bottom:1px solid var(--border);
+      position:sticky; top:0; z-index:100; background:var(--bg);
+    }
+    .nav-logo { font-weight:800; font-size:18px; color:var(--green); text-decoration:none; letter-spacing:-.01em; justify-self:start; }
+    .nav-logo span { color:var(--gold); }
+    .nav-centre { display:flex; gap:2px; justify-content:center; }
+    .nav-link {
+      font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500;
+      color:var(--muted); text-decoration:none; padding:6px 12px;
+      border-radius:var(--radius); border:1px solid transparent; transition:all .15s;
+      white-space:nowrap;
+    }
+    .nav-link:hover { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; }
+    .nav-link.active { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; font-weight:600; }
+    .nav-right { display:flex; justify-content:flex-end; }
+    .nav-home {
+      font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--faint);
+      text-decoration:none; transition:color .15s;
+    }
+    .nav-home:hover { color:var(--green); }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">Costelloe<span>Labs</span></a>
+  <div class="nav-centre">
+    <a class="nav-link active" href="/dashboard">RTR</a>
+    <a class="nav-link" href="/yield-curve">Yield Curve</a>
+    <a class="nav-link" href="/vol-surface">Vol Surface</a>
+    <a class="nav-link" href="/factor-analyzer">Factor Analyzer</a>
+    <a class="nav-link" href="/correlations">Correlations</a>
+  </div>
+  <div class="nav-right">
+    <a class="nav-home" href="/">← All Apps</a>
+  </div>
+</nav>
+
+<div class="page">
+
+  <!-- ── SECTION 1: MACRO DATA ── -->
+  <div class="eyebrow">// Real Time Reactions</div>
+  <h1 class="page-title">Macro Data<br>in Real Time</h1>
+  <p class="page-sub">Live macroeconomic series from FRED — track the data that moves markets.</p>
+  <div class="pills">
+    <span class="pill" id="pill-series">— Series</span>
+    <span class="pill">FRED API</span>
+    <span class="pill">5 Years</span>
+  </div>
+
+  <div class="section-label">// Select series</div>
+  <div class="switcher" id="switcher"></div>
+
+  <div class="stats">
+    <div class="stat"><span class="stat-label">Latest</span><span class="stat-value" id="s-latest">—</span></div>
+    <div class="stat"><span class="stat-label">1 Year Ago</span><span class="stat-value neutral" id="s-year">—</span></div>
+    <div class="stat"><span class="stat-label">Change (1yr)</span><span class="stat-value" id="s-change">—</span></div>
+    <div class="stat"><span class="stat-label">5yr High</span><span class="stat-value neutral" id="s-high">—</span></div>
+    <div class="stat"><span class="stat-label">5yr Low</span><span class="stat-value neutral" id="s-low">—</span></div>
+    <div class="stat"><span class="stat-label">Data Points</span><span class="stat-value neutral" id="s-count">—</span></div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-header">
+      <div><div class="chart-name" id="macro-title">Loading...</div><div class="chart-meta" id="macro-meta">—</div></div>
+      <div class="live-badge"><div class="live-dot"></div>Live</div>
+    </div>
+    <div class="chart-overlay" id="macro-overlay">Loading...</div>
+    <canvas id="macro-canvas" style="display:none"></canvas>
+  </div>
+
+  <div class="status-bar">
+    <div class="status"><div class="sdot off" id="macro-dot"></div><span id="macro-status">Connecting...</span></div>
+    <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--faint)">Source: FRED</span>
+  </div>
+
+  <!-- ── SECTION 2: MARKET REACTIONS ── -->
+  <hr class="section-divider"/>
+
+  <div class="eyebrow">// Market Reactions</div>
+  <h2 style="font-size:clamp(24px,3vw,38px);font-weight:900;letter-spacing:-.03em;margin-bottom:10px;">How Markets Moved</h2>
+  <p class="page-sub">Select a macro release to see how S&amp;P 500, Treasuries, VIX, EUR/USD and the Dollar Index moved on that day.</p>
+  <div class="pills">
+    <span class="pill" id="pill-events">— Events</span>
+    <span class="pill">5 Assets</span>
+    <span class="pill">Daily Moves</span>
+  </div>
+
+  <div class="section-label">// Filter by type</div>
+  <div class="type-legend" id="type-legend">
+    <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--faint)">All</span>
+  </div>
+
+  <div class="cal-wrap">
+    <!-- Calendar -->
+    <div class="cal-card">
+      <div class="cal-nav">
+        <button class="cal-nav-btn" onclick="calPrev()">← Prev</button>
+        <div class="cal-month-label" id="cal-month-label">—</div>
+        <button class="cal-nav-btn" onclick="calNext()">Next →</button>
+      </div>
+      <div class="cal-grid" id="cal-grid">
+        <div class="cal-dow">Mon</div><div class="cal-dow">Tue</div><div class="cal-dow">Wed</div>
+        <div class="cal-dow">Thu</div><div class="cal-dow">Fri</div><div class="cal-dow">Sat</div><div class="cal-dow">Sun</div>
+      </div>
+    </div>
+
+    <!-- Event sidebar -->
+    <div class="cal-card">
+      <div class="cal-sidebar-title" id="sidebar-title">Click a date on the calendar</div>
+      <div class="cal-sidebar" id="cal-sidebar">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--faint);padding:12px 0">
+          Select a release date to see events
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reaction panel -->
+  <div class="reaction-panel" id="reaction-panel">
+    <div class="section-label">// Market reaction on release day</div>
+    <div class="event-summary" id="event-summary"></div>
+    <div class="asset-cards" id="asset-cards"></div>
+
+    <div class="chart-card">
+      <div class="chart-header">
+        <div><div class="chart-name" id="reaction-title">% change on release day</div><div class="chart-meta" id="reaction-meta">Open → Close on event date</div></div>
+      </div>
+      <div class="chart-overlay" id="reaction-overlay">Select an event above</div>
+      <canvas id="reaction-canvas" style="display:none"></canvas>
+    </div>
+
+    <div class="status-bar">
+      <div class="status"><div class="sdot off" id="reaction-dot"></div><span id="reaction-status">—</span></div>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--faint)">Price data: Yahoo Finance</span>
+    </div>
+
+    <!-- AI explanation -->
+    <div class="ai-section" id="ai-section">
+      <div class="ai-header">
+        <div>
+          <div class="eyebrow" style="margin-bottom:4px">// AI Analysis</div>
+          <div style="font-size:16px;font-weight:800;letter-spacing:-.02em">Market Explanation</div>
+        </div>
+        <button class="ai-btn" id="ai-btn" onclick="explainReaction()">
+          <span id="ai-btn-text">✦ Explain this reaction</span>
+        </button>
+      </div>
+      <div class="ai-output" id="ai-output">
+        <span class="ai-placeholder">Click the button to get an AI-powered explanation of why markets moved the way they did on this release day.</span>
+      </div>
+    </div>
+
+  </div><!-- /reaction-panel -->
+
+</div><!-- /page -->
+
+<script>
+const S = {
+  activeSeries:'FEDFUNDS', catalogue:[], macroChart:null,
+  reactionChart:null, events:[], activeFilter:'ALL', activeEventId:null,
+  calYear:null, calMonth:null,
+};
+const SHORT = { FEDFUNDS:'Fed Funds', CPIAUCSL:'CPI', PAYEMS:'NFP', DGS10:'10Y Yield', UNRATE:'Unemployment', MANEMP:'PMI Proxy' };
+const COLOURS = { FEDFUNDS:'#1a4a3a', CPIAUCSL:'#b8960c', PAYEMS:'#1a4a3a', DGS10:'#b8960c', UNRATE:'#1a4a3a', MANEMP:'#b8960c' };
+const TYPE_COLOURS = { CPI:'#1a4a3a', NFP:'#b8960c', FOMC:'#c0392b' };
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+function typeDotClass(t){ return TYPE_COLOURS[t]?`dot-${t}`:'dot-OTHER'; }
+function typeColour(t){ return TYPE_COLOURS[t]||'#6c3483'; }
+
+function fmt(v,unit){
+  if(!unit) return v.toFixed(2);
+  const u=unit.toLowerCase();
+  if(u.includes('percent')) return v.toFixed(2)+'%';
+  if(u.includes('thousands')) return (v/1000).toFixed(1)+'M';
+  if(u.includes('index')) return v.toFixed(1);
+  return v.toFixed(2);
+}
+function surpriseClass(s){ return s>0?'pos':s<0?'neg':'neu'; }
+function surpriseFmt(s,unit){ if(s===null||s===undefined) return '—'; return (s>0?'+':'')+s.toFixed(2)+' '+(unit||''); }
+
+function buildSwitcher(cat){
+  const el=document.getElementById('switcher'); el.innerHTML='';
+  cat.forEach(s=>{
+    const b=document.createElement('button');
+    b.className='series-btn'+(s.series_id===S.activeSeries?' active':'');
+    b.textContent=SHORT[s.series_id]||s.series_id;
+    b.onclick=()=>{ S.activeSeries=s.series_id; document.querySelectorAll('.series-btn').forEach(x=>x.classList.remove('active')); b.classList.add('active'); loadSeries(s.series_id); };
+    el.appendChild(b);
+  });
+  document.getElementById('pill-series').textContent=cat.length+' Series';
+}
+
+function updateStats(data,unit){
+  const v=data.map(d=>d.value), lt=v[v.length-1], ya=v[v.length-13]??v[0], ch=lt-ya;
+  document.getElementById('s-latest').textContent=fmt(lt,unit);
+  document.getElementById('s-year').textContent=fmt(ya,unit);
+  document.getElementById('s-high').textContent=fmt(Math.max(...v),unit);
+  document.getElementById('s-low').textContent=fmt(Math.min(...v),unit);
+  document.getElementById('s-count').textContent=data.length;
+  const el=document.getElementById('s-change');
+  el.textContent=(ch>=0?'+':'')+fmt(ch,unit);
+  el.className='stat-value'+(ch<0?' down':'');
+}
+
+async function loadSeries(id){
+  const overlay=document.getElementById('macro-overlay'), canvas=document.getElementById('macro-canvas');
+  overlay.style.display='flex'; overlay.textContent='Loading...'; overlay.style.color='var(--faint)';
+  canvas.style.display='none'; document.getElementById('macro-dot').className='sdot off';
+  try{
+    const json=await fetch('/api/series?id='+id).then(r=>r.json());
+    if(json.error) throw new Error(json.error);
+    document.getElementById('macro-title').textContent=json.series_name;
+    document.getElementById('macro-meta').textContent=json.frequency+' · '+json.unit+' · FRED: '+json.series_id;
+    updateStats(json.data,json.unit);
+    if(S.macroChart){S.macroChart.destroy();S.macroChart=null;}
+    overlay.style.display='none'; canvas.style.display='block';
+    const colour=COLOURS[id]||'#1a4a3a';
+    S.macroChart=new Chart(canvas,{type:'line',data:{labels:json.data.map(d=>d.date),datasets:[{data:json.data.map(d=>d.value),borderColor:colour,backgroundColor:colour+'14',borderWidth:2,pointRadius:0,pointHoverRadius:5,fill:true,tension:0.3}]},options:{responsive:true,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,titleColor:'#999',bodyColor:colour,padding:12,titleFont:{family:'JetBrains Mono',size:11},bodyFont:{family:'JetBrains Mono',size:13,weight:'600'},callbacks:{label:c=>'  '+fmt(c.parsed.y,json.unit)}}},scales:{x:{grid:{color:'#f0f0f0'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:11},maxTicksLimit:10}},y:{grid:{color:'#f0f0f0'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:11},callback:v=>fmt(v,json.unit)}}}}});
+    document.getElementById('macro-dot').className='sdot';
+    document.getElementById('macro-status').textContent=json.count+' observations loaded';
+  }catch(e){
+    overlay.textContent='Error: '+e.message; overlay.style.color='var(--red)';
+    document.getElementById('macro-dot').className='sdot err';
+  }
+}
+
+// ── CALENDAR ──────────────────────────────────────────────────────────────
+
+async function loadEvents(){
+  try{
+    S.events=await fetch('/api/events').then(r=>r.json());
+    document.getElementById('pill-events').textContent=S.events.length+' Events';
+
+    // Build type legend
+    const types=[...new Set(S.events.map(e=>e.event_type))].sort();
+    const legend=document.getElementById('type-legend');
+    legend.innerHTML=`<span class="legend-item active" data-type="ALL" onclick="setTypeFilter('ALL',this)">
+      <span class="legend-dot" style="background:var(--green)"></span>All
+    </span>`+types.map(t=>`
+      <span class="legend-item" data-type="${t}" onclick="setTypeFilter('${t}',this)">
+        <span class="legend-dot" style="background:${typeColour(t)}"></span>${t}
+      </span>`).join('');
+
+    // Jump to most recent month with events
+    const latest=S.events[0];
+    if(latest){
+      const parts=latest.release_date.split('-');
+      S.calYear=parseInt(parts[0]); S.calMonth=parseInt(parts[1])-1;
+    } else {
+      const now=new Date(); S.calYear=now.getFullYear(); S.calMonth=now.getMonth();
+    }
+    renderCalendar();
+  }catch(e){ console.error(e); }
+}
+
+function setTypeFilter(type, btn){
+  S.activeFilter=type;
+  document.querySelectorAll('.legend-item').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderCalendar();
+}
+
+function calPrev(){
+  S.calMonth--; if(S.calMonth<0){S.calMonth=11;S.calYear--;} renderCalendar();
+}
+function calNext(){
+  S.calMonth++; if(S.calMonth>11){S.calMonth=0;S.calYear++;} renderCalendar();
+}
+
+function renderCalendar(){
+  const year=S.calYear, month=S.calMonth;
+  document.getElementById('cal-month-label').textContent=MONTHS[month]+' '+year;
+
+  // Filter events to active type
+  const filtered=S.activeFilter==='ALL'?S.events:S.events.filter(e=>e.event_type===S.activeFilter);
+
+  // Build date → events map
+  const eventsByDate={};
+  filtered.forEach(e=>{
+    if(!eventsByDate[e.release_date]) eventsByDate[e.release_date]=[]; eventsByDate[e.release_date].push(e);
+  });
+
+  // First day of month (Monday=0)
+  const firstDay=new Date(year,month,1);
+  let startDow=firstDay.getDay()-1; if(startDow<0) startDow=6;
+  const daysInMonth=new Date(year,month+1,0).getDate();
+  const daysInPrev=new Date(year,month,0).getDate();
+
+  const grid=document.getElementById('cal-grid');
+  // Keep the day-of-week headers (first 7 divs)
+  const headers=Array.from(grid.querySelectorAll('.cal-dow'));
+  grid.innerHTML='';
+  headers.forEach(h=>grid.appendChild(h));
+
+  // Prev month overflow
+  for(let i=startDow-1;i>=0;i--){
+    const d=document.createElement('div');
+    d.className='cal-day other-month';
+    d.innerHTML=`<div class="cal-day-num">${daysInPrev-i}</div>`;
+    grid.appendChild(d);
+  }
+
+  // This month
+  for(let day=1;day<=daysInMonth;day++){
+    const dateStr=`${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    const dayEvents=eventsByDate[dateStr]||[];
+    const hasEvent=dayEvents.length>0;
+    const isSelected=dayEvents.some(e=>e.id===S.activeEventId);
+    const d=document.createElement('div');
+    d.className='cal-day'+(hasEvent?' has-event':'')+(isSelected?' selected':'');
+    let dots='';
+    dayEvents.forEach(e=>{ dots+=`<span class="cal-dot ${typeDotClass(e.event_type)}" title="${e.event_type}"></span>`; });
+    d.innerHTML=`<div class="cal-day-num">${day}</div><div class="cal-dots">${dots}</div>`;
+    if(hasEvent) d.onclick=()=>showDayEvents(dateStr, dayEvents, d);
+    grid.appendChild(d);
+  }
+
+  // Next month overflow to complete grid
+  const totalCells=startDow+daysInMonth;
+  const remaining=(7-totalCells%7)%7;
+  for(let i=1;i<=remaining;i++){
+    const d=document.createElement('div');
+    d.className='cal-day other-month';
+    d.innerHTML=`<div class="cal-day-num">${i}</div>`;
+    grid.appendChild(d);
+  }
+}
+
+function showDayEvents(dateStr, dayEvents, dayEl){
+  // Highlight selected day
+  document.querySelectorAll('.cal-day.selected').forEach(d=>d.classList.remove('selected'));
+  dayEl.classList.add('selected');
+
+  const title=document.getElementById('sidebar-title');
+  const sidebar=document.getElementById('cal-sidebar');
+  const parts=dateStr.split('-');
+  const d=new Date(parseInt(parts[0]),parseInt(parts[1])-1,parseInt(parts[2]));
+  title.textContent=d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+
+  sidebar.innerHTML=dayEvents.map(e=>`
+    <div class="cal-event-item ${e.id===S.activeEventId?'active':''}" onclick="selectEvent(${e.id},this)">
+      <div class="cei-type">${e.event_type} · ${e.release_time} ET</div>
+      <div class="cei-name">${e.event_name}</div>
+      <div class="cei-meta">
+        <span class="cei-val">A: <strong>${e.actual} ${e.unit||''}</strong></span>
+        <span class="cei-val">F: ${e.forecast} ${e.unit||''}</span>
+        <span class="cei-val cei-surprise ${surpriseClass(e.surprise)}">${surpriseFmt(e.surprise,e.unit)}</span>
+      </div>
+    </div>`).join('');
+}
+
+async function selectEvent(eventId, itemEl){
+  S.activeEventId=eventId;
+
+  // Highlight active item in sidebar
+  document.querySelectorAll('.cal-event-item').forEach(i=>i.classList.remove('active'));
+  if(itemEl) itemEl.classList.add('active');
+
+  // Re-render calendar to show selected dot
+  renderCalendar();
+
+  const panel=document.getElementById('reaction-panel');
+  panel.classList.add('visible');
+  document.getElementById('reaction-overlay').style.display='flex';
+  document.getElementById('reaction-overlay').textContent='Loading market data...';
+  document.getElementById('reaction-canvas').style.display='none';
+  document.getElementById('reaction-dot').className='sdot off';
+  document.getElementById('ai-output').innerHTML='<span class="ai-placeholder">Click the button to get an AI-powered explanation of why markets moved the way they did on this release day.</span>';
+  document.getElementById('ai-btn').disabled=false;
+  document.getElementById('ai-btn-text').textContent='✦ Explain this reaction';
+  loadSavedExplanation(eventId);
+  panel.scrollIntoView({behavior:'smooth',block:'start'});
+
+  try{
+    const json=await fetch('/api/reaction?event_id='+eventId).then(r=>r.json());
+    if(json.error) throw new Error(json.error);
+    const evt=json.event, assets=json.assets;
+    document.getElementById('event-summary').innerHTML=`
+      <div class="es-item"><span class="es-label">Event</span><span class="es-value">${evt.event_name}</span></div>
+      <div class="es-item"><span class="es-label">Date</span><span class="es-value">${evt.release_date}</span></div>
+      <div class="es-item"><span class="es-label">Actual</span><span class="es-value">${evt.actual} ${evt.unit||''}</span></div>
+      <div class="es-item"><span class="es-label">Forecast</span><span class="es-value">${evt.forecast} ${evt.unit||''}</span></div>
+      <div class="es-item"><span class="es-label">Surprise</span><span class="es-value ${surpriseClass(evt.surprise)}">${surpriseFmt(evt.surprise,evt.unit)}</span></div>`;
+    if(assets.length===0) throw new Error('No price data for this event. Run fetch_reactions.py first.');
+    document.getElementById('asset-cards').innerHTML=assets.map(a=>{
+      const up=a.pct_change>=0, cls=up?'ac-up':'ac-down', arr=up?'▲':'▼';
+      return `<div class="asset-card ${cls}"><div class="ac-label">${a.label}</div><div class="ac-pct">${arr} ${Math.abs(a.pct_change).toFixed(2)}%</div><div class="ac-detail">${a.open.toFixed(2)} → ${a.close.toFixed(2)}</div></div>`;
+    }).join('');
+    document.getElementById('reaction-title').textContent=evt.event_name+' — '+evt.release_date;
+    document.getElementById('reaction-meta').textContent='Daily % change (open → close) on release day';
+    const labels=assets.map(a=>a.label), values=assets.map(a=>a.pct_change);
+    if(S.reactionChart){S.reactionChart.destroy();S.reactionChart=null;}
+    document.getElementById('reaction-overlay').style.display='none';
+    document.getElementById('reaction-canvas').style.display='block';
+    S.reactionChart=new Chart(document.getElementById('reaction-canvas'),{type:'bar',data:{labels,datasets:[{label:'% change',data:values,backgroundColor:values.map(v=>v>=0?'rgba(26,74,58,0.15)':'rgba(192,57,43,0.15)'),borderColor:values.map(v=>v>=0?'#1a4a3a':'#c0392b'),borderWidth:2,borderRadius:4}]},options:{responsive:true,plugins:{legend:{display:false},tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,titleColor:'#999',padding:12,titleFont:{family:'JetBrains Mono',size:11},bodyFont:{family:'JetBrains Mono',size:13,weight:'600'},callbacks:{label:c=>{const v=c.parsed.y;return'  '+(v>=0?'+':'')+v.toFixed(3)+'%';},labelColor:c=>({borderColor:values[c.dataIndex]>=0?'#1a4a3a':'#c0392b',backgroundColor:values[c.dataIndex]>=0?'#1a4a3a':'#c0392b'})}}},scales:{x:{grid:{display:false},ticks:{color:'#555',font:{family:'Inter',size:13,weight:'600'}}},y:{grid:{color:'#f0f0f0'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:11},callback:v=>(v>=0?'+':'')+v.toFixed(2)+'%'}}}}});
+    document.getElementById('reaction-dot').className='sdot';
+    document.getElementById('reaction-status').textContent=assets.length+' assets loaded · '+evt.release_date;
+  }catch(e){
+    document.getElementById('reaction-overlay').style.display='flex';
+    document.getElementById('reaction-overlay').textContent=e.message;
+    document.getElementById('reaction-overlay').style.color='var(--red)';
+    document.getElementById('reaction-dot').className='sdot err';
+  }
+}
+
+async function loadSavedExplanation(eventId){
+  try{
+    const res=await fetch('/api/explanation?event_id='+eventId), json=await res.json();
+    if(json.exists){
+      const date=new Date(json.generated_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+      const paragraphs=json.explanation.split('\n\n').filter(p=>p.trim());
+      document.getElementById('ai-output').innerHTML=paragraphs.map(p=>`<p style="margin-bottom:16px">${p.replace(/\n/g,'<br>')}</p>`).join('')+`<div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint)">✦ Generated by ${json.model} · Saved ${date}</div>`;
+      document.getElementById('ai-btn-text').textContent='↺ Regenerate';
+    }
+  }catch(e){}
+}
+
+function explainReaction(){
+  if(!S.activeEventId) return;
+  const btn=document.getElementById('ai-btn'), output=document.getElementById('ai-output');
+  btn.disabled=true; document.getElementById('ai-btn-text').textContent='Generating...';
+  output.innerHTML='<span class="ai-cursor"></span>';
+  let fullText='';
+  const source=new EventSource('/api/explain?event_id='+S.activeEventId);
+  source.onmessage=e=>{
+    const chunk=e.data;
+    if(chunk==='[DONE]'){
+      source.close(); btn.disabled=false; document.getElementById('ai-btn-text').textContent='↺ Regenerate';
+      const cursor=output.querySelector('.ai-cursor'); if(cursor) cursor.remove();
+      output.innerHTML+=`<div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint)">✦ Generated by claude-sonnet-4-6 · Saved to database</div>`;
+      return;
+    }
+    if(chunk.startsWith('[ERROR]')){
+      source.close(); output.innerHTML=`<span style="color:var(--red)">${chunk.replace('[ERROR] ','')}</span>`;
+      btn.disabled=false; document.getElementById('ai-btn-text').textContent='✦ Explain this reaction'; return;
+    }
+    fullText+=chunk.replace(/\|\|/g,'\n');
+    const paragraphs=fullText.split('\n\n').filter(p=>p.trim());
+    output.innerHTML=paragraphs.map(p=>`<p style="margin-bottom:16px">${p.replace(/\n/g,'<br>')}</p>`).join('')+'<span class="ai-cursor"></span>';
+  };
+  source.onerror=()=>{
+    source.close();
+    if(fullText.length===0) output.innerHTML=`<span style="color:var(--red)">Could not connect. Make sure app.py is running.</span>`;
+    btn.disabled=false; document.getElementById('ai-btn-text').textContent='✦ Explain this reaction';
+  };
+}
+
+async function init(){
+  try{
+    S.catalogue=await fetch('/api/catalogue').then(r=>r.json());
+    buildSwitcher(S.catalogue);
+    await loadSeries(S.activeSeries);
+    await loadEvents();
+  }catch(e){
+    document.getElementById('macro-dot').className='sdot err';
+    document.getElementById('macro-status').textContent='Could not reach server: '+e.message;
+  }
+}
+init();
+const SHORT = { FEDFUNDS:'Fed Funds', CPIAUCSL:'CPI', PAYEMS:'NFP', DGS10:'10Y Yield', UNRATE:'Unemployment', MANEMP:'PMI Proxy' };
+const COLOURS = { FEDFUNDS:'#1a4a3a', CPIAUCSL:'#b8960c', PAYEMS:'#1a4a3a', DGS10:'#b8960c', UNRATE:'#1a4a3a', MANEMP:'#b8960c' };
+
+function fmt(v,unit){
+  if(!unit) return v.toFixed(2);
+  const u=unit.toLowerCase();
+  if(u.includes('percent')) return v.toFixed(2)+'%';
+  if(u.includes('thousands')) return (v/1000).toFixed(1)+'M';
+  if(u.includes('index')) return v.toFixed(1);
+  return v.toFixed(2);
+}
+function surpriseClass(s){ return s>0?'pos':s<0?'neg':'neu'; }
+function surpriseFmt(s,unit){ if(s===null||s===undefined) return '—'; return (s>0?'+':'')+s.toFixed(2)+' '+(unit||''); }
+
+function buildSwitcher(cat){
+  const el=document.getElementById('switcher'); el.innerHTML='';
+  cat.forEach(s=>{
+    const b=document.createElement('button');
+    b.className='series-btn'+(s.series_id===S.activeSeries?' active':'');
+    b.textContent=SHORT[s.series_id]||s.series_id;
+    b.onclick=()=>{ S.activeSeries=s.series_id; document.querySelectorAll('.series-btn').forEach(x=>x.classList.remove('active')); b.classList.add('active'); loadSeries(s.series_id); };
+    el.appendChild(b);
+  });
+  document.getElementById('pill-series').textContent=cat.length+' Series';
+}
+
+function updateStats(data,unit){
+  const v=data.map(d=>d.value), lt=v[v.length-1], ya=v[v.length-13]??v[0], ch=lt-ya;
+  document.getElementById('s-latest').textContent=fmt(lt,unit);
+  document.getElementById('s-year').textContent=fmt(ya,unit);
+  document.getElementById('s-high').textContent=fmt(Math.max(...v),unit);
+  document.getElementById('s-low').textContent=fmt(Math.min(...v),unit);
+  document.getElementById('s-count').textContent=data.length;
+  const el=document.getElementById('s-change');
+  el.textContent=(ch>=0?'+':'')+fmt(ch,unit);
+  el.className='stat-value'+(ch<0?' down':'');
+}
+
+async function loadSeries(id){
+  const overlay=document.getElementById('macro-overlay'), canvas=document.getElementById('macro-canvas');
+  overlay.style.display='flex'; overlay.textContent='Loading...'; overlay.style.color='var(--faint)';
+  canvas.style.display='none'; document.getElementById('macro-dot').className='sdot off';
+  try{
+    const json=await fetch('/api/series?id='+id).then(r=>r.json());
+    if(json.error) throw new Error(json.error);
+    document.getElementById('macro-title').textContent=json.series_name;
+    document.getElementById('macro-meta').textContent=json.frequency+' · '+json.unit+' · FRED: '+json.series_id;
+    updateStats(json.data,json.unit);
+    if(S.macroChart){S.macroChart.destroy();S.macroChart=null;}
+    overlay.style.display='none'; canvas.style.display='block';
+    const colour=COLOURS[id]||'#1a4a3a';
+    S.macroChart=new Chart(canvas,{type:'line',data:{labels:json.data.map(d=>d.date),datasets:[{data:json.data.map(d=>d.value),borderColor:colour,backgroundColor:colour+'14',borderWidth:2,pointRadius:0,pointHoverRadius:5,fill:true,tension:0.3}]},options:{responsive:true,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,titleColor:'#999',bodyColor:colour,padding:12,titleFont:{family:'JetBrains Mono',size:11},bodyFont:{family:'JetBrains Mono',size:13,weight:'600'},callbacks:{label:c=>'  '+fmt(c.parsed.y,json.unit)}}},scales:{x:{grid:{color:'#f0f0f0'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:11},maxTicksLimit:10}},y:{grid:{color:'#f0f0f0'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:11},callback:v=>fmt(v,json.unit)}}}}});
+    document.getElementById('macro-dot').className='sdot';
+    document.getElementById('macro-status').textContent=json.count+' observations loaded';
+  }catch(e){
+    overlay.textContent='Error: '+e.message; overlay.style.color='var(--red)';
+    document.getElementById('macro-dot').className='sdot err';
+  }
+}
+
+async function loadEvents(){
+  try{
+    S.events=await fetch('/api/events').then(r=>r.json());
+    const types=[...new Set(S.events.map(e=>e.event_type))].sort();
+    const tabs=document.getElementById('type-tabs');
+    tabs.innerHTML='<button class="type-btn active" data-type="ALL" onclick="filterEvents(\'ALL\',this)">All</button>';
+    types.forEach(t=>{ tabs.innerHTML+=`<button class="type-btn" data-type="${t}" onclick="filterEvents('${t}',this)">${t}</button>`; });
+    document.getElementById('pill-events').textContent=S.events.length+' Events';
+    filterEvents('ALL',tabs.querySelector('.type-btn'));
+  }catch(e){
+    document.getElementById('events-grid').innerHTML='<div style="font-family:\'JetBrains Mono\',monospace;font-size:12px;color:var(--red)">Error: '+e.message+'</div>';
+  }
+}
+
+function filterEvents(type,btn){
+  S.activeFilter=type;
+  document.querySelectorAll('.type-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  S.filtered=type==='ALL'?S.events:S.events.filter(e=>e.event_type===type);
+  renderCards();
+}
+
+function renderCards(){
+  const grid=document.getElementById('events-grid');
+  if(!S.filtered.length){ grid.innerHTML='<div style="font-family:\'JetBrains Mono\',monospace;font-size:12px;color:var(--faint);padding:20px 0">No events.</div>'; return; }
+  grid.innerHTML=S.filtered.map(e=>`
+    <div class="event-card ${e.id===S.activeEventId?'active':''}" onclick="selectEvent(${e.id})">
+      <div class="ec-type">${e.event_type} · ${e.release_time} ET</div>
+      <div class="ec-date">${e.release_date}</div>
+      <div class="ec-name">${e.event_name}</div>
+      <div class="ec-nums">
+        <div class="ec-num"><span class="ec-nlbl">Actual</span><span class="ec-nval">${e.actual} ${e.unit||''}</span></div>
+        <div class="ec-num"><span class="ec-nlbl">Forecast</span><span class="ec-nval">${e.forecast} ${e.unit||''}</span></div>
+        <div class="ec-num"><span class="ec-nlbl">Surprise</span><span class="ec-nval ${surpriseClass(e.surprise)}">${surpriseFmt(e.surprise,e.unit)}</span></div>
+      </div>
+    </div>`).join('');
+}
+
+async function selectEvent(eventId){
+  S.activeEventId=eventId;
+  renderCards();
+  const panel=document.getElementById('reaction-panel');
+  panel.classList.add('visible');
+  document.getElementById('reaction-overlay').style.display='flex';
+  document.getElementById('reaction-overlay').textContent='Loading market data...';
+  document.getElementById('reaction-canvas').style.display='none';
+  document.getElementById('reaction-dot').className='sdot off';
+  document.getElementById('ai-output').innerHTML='<span class="ai-placeholder">Click the button to get an AI-powered explanation of why markets moved the way they did on this release day.</span>';
+  document.getElementById('ai-btn').disabled=false;
+  document.getElementById('ai-btn-text').textContent='✦ Explain this reaction';
+  loadSavedExplanation(eventId);
+  panel.scrollIntoView({behavior:'smooth',block:'start'});
+  try{
+    const json=await fetch('/api/reaction?event_id='+eventId).then(r=>r.json());
+    if(json.error) throw new Error(json.error);
+    const evt=json.event, assets=json.assets;
+    document.getElementById('event-summary').innerHTML=`
+      <div class="es-item"><span class="es-label">Event</span><span class="es-value">${evt.event_name}</span></div>
+      <div class="es-item"><span class="es-label">Date</span><span class="es-value">${evt.release_date}</span></div>
+      <div class="es-item"><span class="es-label">Actual</span><span class="es-value">${evt.actual} ${evt.unit||''}</span></div>
+      <div class="es-item"><span class="es-label">Forecast</span><span class="es-value">${evt.forecast} ${evt.unit||''}</span></div>
+      <div class="es-item"><span class="es-label">Surprise</span><span class="es-value ${surpriseClass(evt.surprise)}">${surpriseFmt(evt.surprise,evt.unit)}</span></div>`;
+    if(assets.length===0) throw new Error('No price data for this event. Run fetch_reactions.py first.');
+    document.getElementById('asset-cards').innerHTML=assets.map(a=>{
+      const up=a.pct_change>=0, cls=up?'ac-up':'ac-down', arr=up?'▲':'▼';
+      return `<div class="asset-card ${cls}"><div class="ac-label">${a.label}</div><div class="ac-pct">${arr} ${Math.abs(a.pct_change).toFixed(2)}%</div><div class="ac-detail">${a.open.toFixed(2)} → ${a.close.toFixed(2)}</div></div>`;
+    }).join('');
+    document.getElementById('reaction-title').textContent=evt.event_name+' — '+evt.release_date;
+    document.getElementById('reaction-meta').textContent='Daily % change (open → close) on release day';
+    const labels=assets.map(a=>a.label), values=assets.map(a=>a.pct_change);
+    if(S.reactionChart){S.reactionChart.destroy();S.reactionChart=null;}
+    document.getElementById('reaction-overlay').style.display='none';
+    document.getElementById('reaction-canvas').style.display='block';
+    S.reactionChart=new Chart(document.getElementById('reaction-canvas'),{type:'bar',data:{labels,datasets:[{label:'% change',data:values,backgroundColor:values.map(v=>v>=0?'rgba(26,74,58,0.15)':'rgba(192,57,43,0.15)'),borderColor:values.map(v=>v>=0?'#1a4a3a':'#c0392b'),borderWidth:2,borderRadius:4}]},options:{responsive:true,plugins:{legend:{display:false},tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,titleColor:'#999',padding:12,titleFont:{family:'JetBrains Mono',size:11},bodyFont:{family:'JetBrains Mono',size:13,weight:'600'},callbacks:{label:c=>{const v=c.parsed.y;return'  '+(v>=0?'+':'')+v.toFixed(3)+'%';},labelColor:c=>({borderColor:values[c.dataIndex]>=0?'#1a4a3a':'#c0392b',backgroundColor:values[c.dataIndex]>=0?'#1a4a3a':'#c0392b'})}}},scales:{x:{grid:{display:false},ticks:{color:'#555',font:{family:'Inter',size:13,weight:'600'}}},y:{grid:{color:'#f0f0f0'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:11},callback:v=>(v>=0?'+':'')+v.toFixed(2)+'%'}}}}});
+    document.getElementById('reaction-dot').className='sdot';
+    document.getElementById('reaction-status').textContent=assets.length+' assets loaded · '+evt.release_date;
+  }catch(e){
+    document.getElementById('reaction-overlay').style.display='flex';
+    document.getElementById('reaction-overlay').textContent=e.message;
+    document.getElementById('reaction-overlay').style.color='var(--red)';
+    document.getElementById('reaction-dot').className='sdot err';
+  }
+}
+
+async function loadSavedExplanation(eventId){
+  try{
+    const res=await fetch('/api/explanation?event_id='+eventId), json=await res.json();
+    if(json.exists){
+      const date=new Date(json.generated_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+      const paragraphs=json.explanation.split('\n\n').filter(p=>p.trim());
+      document.getElementById('ai-output').innerHTML=paragraphs.map(p=>`<p style="margin-bottom:16px">${p.replace(/\n/g,'<br>')}</p>`).join('')+`<div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint)">✦ Generated by ${json.model} · Saved ${date}</div>`;
+      document.getElementById('ai-btn-text').textContent='↺ Regenerate';
+    }
+  }catch(e){}
+}
+
+function explainReaction(){
+  if(!S.activeEventId) return;
+  const btn=document.getElementById('ai-btn'), output=document.getElementById('ai-output');
+  btn.disabled=true; document.getElementById('ai-btn-text').textContent='Generating...';
+  output.innerHTML='<span class="ai-cursor"></span>';
+  let fullText='';
+  const source=new EventSource('/api/explain?event_id='+S.activeEventId);
+  source.onmessage=e=>{
+    const chunk=e.data;
+    if(chunk==='[DONE]'){
+      source.close(); btn.disabled=false; document.getElementById('ai-btn-text').textContent='↺ Regenerate';
+      const cursor=output.querySelector('.ai-cursor'); if(cursor) cursor.remove();
+      output.innerHTML+=`<div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint)">✦ Generated by claude-sonnet-4-6 · Saved to database</div>`;
+      return;
+    }
+    if(chunk.startsWith('[ERROR]')){
+      source.close(); output.innerHTML=`<span style="color:var(--red)">${chunk.replace('[ERROR] ','')}</span>`;
+      btn.disabled=false; document.getElementById('ai-btn-text').textContent='✦ Explain this reaction'; return;
+    }
+    fullText+=chunk.replace(/\|\|/g,'\n');
+    const paragraphs=fullText.split('\n\n').filter(p=>p.trim());
+    output.innerHTML=paragraphs.map(p=>`<p style="margin-bottom:16px">${p.replace(/\n/g,'<br>')}</p>`).join('')+'<span class="ai-cursor"></span>';
+  };
+  source.onerror=()=>{
+    source.close();
+    if(fullText.length===0) output.innerHTML=`<span style="color:var(--red)">Could not connect. Make sure app.py is running.</span>`;
+    btn.disabled=false; document.getElementById('ai-btn-text').textContent='✦ Explain this reaction';
+  };
+}
+
+async function init(){
+  try{
+    S.catalogue=await fetch('/api/catalogue').then(r=>r.json());
+    buildSwitcher(S.catalogue);
+    await loadSeries(S.activeSeries);
+    await loadEvents();
+  }catch(e){
+    document.getElementById('macro-dot').className='sdot err';
+    document.getElementById('macro-status').textContent='Could not reach server: '+e.message;
+  }
+}
+init();
+</script>
+</body>
+</html>

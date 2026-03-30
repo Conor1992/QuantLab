@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Unsupervised Learning — CostelloeLabs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root{
+      --green:#1a4a3a;--green-bg:#e8f0ed;--gold:#b8960c;--gold-bg:#fdf6e3;
+      --red:#c0392b;--red-bg:#fdf0ee;--blue:#1a3a6b;--blue-bg:#eef2f8;
+      --purple:#6c3483;--teal:#0097a7;--orange:#e67e22;
+      --hrp:#1a4a3a;--mvo:#b8960c;--minvar:#1a3a6b;--ew:#999;
+      --text:#111;--muted:#555;--faint:#999;--border:#e0e0e0;
+      --bg:#fff;--off:#f7f7f5;--radius:6px;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);}
+    nav{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px;padding:0 32px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;background:var(--bg);}
+    .nav-logo{font-weight:800;font-size:17px;color:var(--green);text-decoration:none;letter-spacing:-.01em;white-space:nowrap;}
+    .nav-logo span{color:var(--gold);}
+    .nav-rows{display:flex;flex-direction:column;gap:0;overflow:hidden;}
+    .nav-row{display:flex;align-items:center;gap:1px;padding:5px 0;border-bottom:1px solid var(--border);}
+    .nav-row:last-child{border-bottom:none;}
+    .nav-row-label{font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);padding:0 10px 0 0;min-width:36px;}
+    .nav-link{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:500;color:var(--muted);text-decoration:none;padding:3px 8px;border-radius:4px;border:1px solid transparent;transition:all .12s;white-space:nowrap;}
+    .nav-link:hover{color:var(--green);background:var(--green-bg);border-color:#c0d8cf;}
+    .nav-link.active{color:var(--green);background:var(--green-bg);border-color:#c0d8cf;font-weight:700;}
+    .nav-link.ml.active{color:var(--blue);background:var(--blue-bg);border-color:#b0c4de;font-weight:700;}
+    .nav-right{display:flex;justify-content:flex-end;white-space:nowrap;}
+    .nav-home{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);text-decoration:none;}
+    .nav-home:hover{color:var(--green);}
+    .page{max-width:1200px;margin:0 auto;padding:36px 48px 80px;}
+    .eyebrow{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:6px;}
+    .page-title{font-size:clamp(22px,3vw,36px);font-weight:900;letter-spacing:-.03em;margin-bottom:8px;}
+    .page-sub{font-size:13px;color:var(--muted);line-height:1.6;max-width:660px;margin-bottom:28px;}
+    .run-row{display:flex;gap:10px;align-items:center;margin-bottom:16px;}
+    .run-btn{font-family:'Inter',sans-serif;font-size:13px;font-weight:700;background:var(--green);color:#fff;border:none;padding:10px 22px;border-radius:var(--radius);cursor:pointer;transition:all .15s;}
+    .run-btn:hover{background:#0f2d24;}.run-btn:disabled{background:var(--border);color:var(--faint);cursor:not-allowed;}
+    .run-status{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--faint);}
+    .loading-bar{height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:28px;display:none;}
+    .loading-fill{height:100%;background:var(--teal);animation:load 1.8s ease-in-out infinite;}
+    @keyframes load{0%{width:0;margin-left:0}50%{width:60%;margin-left:20%}100%{width:0;margin-left:100%}}
+    .section{margin-bottom:44px;}
+    .sec-hdr{display:flex;align-items:flex-start;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:2px solid var(--border);}
+    .sec-num{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:#fff;padding:4px 10px;border-radius:3px;white-space:nowrap;margin-top:3px;}
+    .sec-title{font-size:18px;font-weight:900;letter-spacing:-.02em;margin-bottom:3px;}
+    .sec-sub{font-size:13px;color:var(--muted);line-height:1.5;}
+    .eb{border-radius:var(--radius);padding:16px 20px;margin-bottom:16px;border:1px solid;border-left:4px solid;}
+    .eb-blue{background:var(--blue-bg);border-color:#b0c4de;border-left-color:var(--blue);}
+    .eb-green{background:var(--green-bg);border-color:#c0d8cf;border-left-color:var(--green);}
+    .eb-gold{background:var(--gold-bg);border-color:#e8d08a;border-left-color:var(--gold);}
+    .eb-purple{background:#f5f0fa;border-color:#c8a8e0;border-left-color:var(--purple);}
+    .eb-teal{background:#e0f5f7;border-color:#a0d8de;border-left-color:var(--teal);}
+    .eb-orange{background:#fef5ec;border-color:#f0c88a;border-left-color:var(--orange);}
+    .eb-red{background:var(--red-bg);border-color:#f0c8c4;border-left-color:var(--red);}
+    .eb-label{font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;margin-bottom:6px;}
+    .eb-blue .eb-label{color:var(--blue);}.eb-green .eb-label{color:var(--green);}
+    .eb-gold .eb-label{color:var(--gold);}.eb-purple .eb-label{color:var(--purple);}
+    .eb-teal .eb-label{color:var(--teal);}.eb-orange .eb-label{color:var(--orange);}
+    .eb-red .eb-label{color:var(--red);}
+    .eb-title{font-size:13px;font-weight:800;margin-bottom:6px;}
+    .eb-text{font-size:13px;color:var(--muted);line-height:1.7;}
+    .eb-formula{font-family:'JetBrains Mono',monospace;font-size:12px;background:rgba(0,0,0,.04);border-radius:3px;padding:8px 12px;margin:8px 0;}
+    .stats-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;}
+    .stat-chip{background:var(--off);border:1px solid var(--border);border-radius:var(--radius);padding:8px 14px;}
+    .sc-label{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-bottom:3px;}
+    .sc-val{font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:700;color:var(--green);}
+    .sc-val.r{color:var(--red);}.sc-val.b{color:var(--blue);}.sc-val.p{color:var(--purple);}.sc-val.g{color:var(--gold);}
+    .chart-card{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:14px;}
+    .chart-ttl{font-size:13px;font-weight:800;letter-spacing:-.01em;margin-bottom:3px;}
+    .chart-guide{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-bottom:14px;line-height:1.6;}
+    .charts-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+    /* Heatmap */
+    .heatmap-wrap{overflow-x:auto;}
+    .heatmap-tbl{border-collapse:collapse;font-family:'JetBrains Mono',monospace;font-size:10px;}
+    .heatmap-tbl th{padding:5px 8px;font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);text-align:center;}
+    .heatmap-tbl td{padding:6px 10px;text-align:center;border:1px solid var(--off);min-width:52px;font-weight:600;}
+    /* Dendrogram SVG */
+    .dendrogram-wrap{overflow-x:auto;padding:8px 0;}
+    /* Cluster badges */
+    .cluster-badges{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+    .cbadge{font-family:'JetBrains Mono',monospace;font-size:11px;padding:4px 12px;border-radius:999px;border:1.5px solid;font-weight:600;}
+    /* Portfolio comparison table */
+    .cmp-table{width:100%;border-collapse:collapse;font-family:'JetBrains Mono',monospace;font-size:12px;margin-bottom:16px;}
+    .cmp-table th{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);padding:8px 14px;text-align:left;border-bottom:2px solid var(--border);}
+    .cmp-table td{padding:9px 14px;border-bottom:1px solid var(--off);}
+    .cmp-table tr:last-child td{border-bottom:none;}
+    /* Weight bars */
+    .wt-row{display:flex;align-items:center;gap:10px;margin-bottom:7px;font-size:12px;}
+    .wt-label{width:110px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .wt-bars{flex:1;display:flex;gap:2px;height:16px;}
+    .wt-bar{height:100%;border-radius:2px;min-width:1px;transition:width .4s;}
+    .wt-val{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);width:42px;text-align:right;}
+    /* AI */
+    .ai-strip{display:flex;align-items:center;gap:10px;background:var(--off);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;margin-bottom:16px;}
+    .ai-strip-label{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);flex:1;}
+    .ai-mini-btn{font-family:'JetBrains Mono',monospace;font-size:11px;background:var(--teal);color:#fff;border:none;padding:6px 14px;border-radius:999px;cursor:pointer;transition:all .15s;white-space:nowrap;}
+    .ai-mini-btn:hover{background:#007080;}.ai-mini-btn:disabled{background:var(--border);color:var(--faint);cursor:not-allowed;}
+    .ai-output{font-size:13px;line-height:1.8;color:var(--text);padding:14px 0 4px;display:none;}
+    .ai-cursor{display:inline-block;width:2px;height:1em;background:var(--teal);margin-left:2px;animation:blink .7s ease-in-out infinite;vertical-align:text-bottom;}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+    @media(max-width:960px){nav{padding:0 16px;}.nav-centre{display:none;}.page{padding:20px 16px 60px;}.charts-2{grid-template-columns:1fr;}}
+  </style>
+</head>
+<body>
+<nav>
+  <a class="nav-logo" href="/">Costelloe<span>Labs</span></a>
+  <div class="nav-rows">
+    <div class="nav-row">
+      <span class="nav-row-label">Apps</span>
+      <a class="nav-link" href="/dashboard">RTR</a>
+    <a class="nav-link" href="/yield-curve">Yield Curve</a>
+    <a class="nav-link" href="/vol-surface">Vol Surface</a>
+    <a class="nav-link" href="/factor-analyzer">Factor</a>
+    <a class="nav-link" href="/correlations">Correlations</a>
+    <a class="nav-link" href="/momentum">Momentum</a>
+    <a class="nav-link" href="/monte-carlo">Monte Carlo</a>
+    <a class="nav-link" href="/vol-targeting">Vol Target</a>
+    </div>
+    <div class="nav-row">
+      <span class="nav-row-label">ML</span>
+      <a class="nav-link ml" href="/time-series">Time Series</a>
+    <a class="nav-link ml" href="/bayesian-ml">Bayesian</a>
+    <a class="nav-link ml" href="/random-forest">Random Forest</a>
+    <a class="nav-link ml" href="/boosting">Boosting</a>
+    <a class="nav-link ml active" href="/unsupervised">Unsupervised</a>
+    <a class="nav-link ml" href="/autoencoders">Autoencoders</a>
+    <a class="nav-link ml" href="/gans">GANs</a>
+    </div>
+  </div>
+  <div class="nav-right"><a class="nav-home" href="/">← All Apps</a></div>
+</nav>
+
+<div class="page">
+  <div class="eyebrow">// ML-05 — Unsupervised Learning</div>
+  <h1 class="page-title">Data-Driven Risk Factors &amp; Asset Allocation</h1>
+  <p class="page-sub">PCA and clustering to discover latent risk factors from return data alone. Hierarchical Risk Parity, Markowitz, and minimum variance portfolios compared on a cross-asset universe. No assumptions about what the factors are — the data decides.</p>
+
+  <div class="run-row">
+    <button class="run-btn" id="run-btn" onclick="runUnsup()">▶ Run Analysis</button>
+    <div class="run-status" id="run-status">PCA + 3 clustering methods + 4 portfolio strategies — ~20 seconds</div>
+  </div>
+  <div class="loading-bar" id="loading-bar"><div class="loading-fill"></div></div>
+
+  <div id="results" style="display:none">
+
+  <!-- ═══════════════════════════════════ -->
+  <!-- SECTION 1: PCA                     -->
+  <!-- ═══════════════════════════════════ -->
+  <div class="section">
+    <div class="sec-hdr">
+      <span class="sec-num" style="background:var(--blue)">PCA</span>
+      <div>
+        <div class="sec-title">Principal Component Analysis — Latent Risk Factors</div>
+        <div class="sec-sub">Eigenvectors of the covariance matrix · variance explained · factor loadings per asset</div>
+      </div>
+    </div>
+
+    <div class="eb eb-blue">
+      <div class="eb-label">// What PCA finds</div>
+      <div class="eb-title">PCA rotates the return space to find the directions of maximum variance — those directions are the risk factors</div>
+      <p class="eb-text">The covariance matrix of returns encodes how assets co-move. PCA finds its eigenvectors — orthogonal directions in return space. The first eigenvector (PC1) points in the direction of maximum variance: this is typically a <strong>market factor</strong>, because almost all assets rise and fall together with the broad market. PC2 explains the next most variance <em>orthogonal to PC1</em> — this often captures a risk-on/risk-off dynamic: equities vs bonds vs commodities.</p>
+      <div class="eb-formula">Cov(R) = V Λ V'    where V = eigenvectors (factor loadings), Λ = eigenvalues (variance explained)</div>
+      <p class="eb-text">The key insight: instead of choosing factors by hypothesis (market, size, value), PCA <em>discovers</em> factors from the data. Whether the data-driven factors correspond to known economic factors — or reveal new structure — is itself informative about the return-generating process.</p>
+    </div>
+
+    <div class="stats-row" id="pca-stats"></div>
+
+    <div class="charts-2">
+      <div class="chart-card">
+        <div class="chart-ttl">Scree Plot — Variance Explained by Each Principal Component</div>
+        <div class="chart-guide">
+          <strong>Bars</strong> = variance explained by each PC individually.
+          <strong>Gold line</strong> = cumulative variance explained.
+          The "elbow" — where adding more PCs gives diminishing returns — suggests the true dimensionality.
+          If PC1 explains >50%, returns are dominated by a single market factor.
+          If variance is spread across many PCs, the universe is genuinely diversified.
+        </div>
+        <canvas id="scree-chart" style="height:240px"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-ttl">Factor Loadings — PC1 &amp; PC2 per Asset</div>
+        <div class="chart-guide">
+          How each asset loads on the first two principal components.
+          <strong>PC1 loading</strong> = exposure to the dominant risk factor (usually market).
+          <strong>PC2 loading</strong> = exposure to the second factor (often risk-on/off split).
+          Assets with similar loadings co-move together — they're substitutes in a portfolio.
+          Assets with opposite PC2 loadings (bonds vs equities) provide genuine diversification.
+        </div>
+        <canvas id="loadings-chart" style="height:240px"></canvas>
+      </div>
+    </div>
+
+    <!-- Loadings heatmap -->
+    <div class="chart-card">
+      <div class="chart-ttl">Full Loadings Heatmap — All Assets × First 5 PCs</div>
+      <div class="chart-guide">
+        Green = positive loading · Red = negative loading · White ≈ zero.
+        Row = asset · Column = principal component.
+        If an asset has a large positive PC1 and large negative PC2, it has high market exposure and is a risk-off asset.
+        Look for assets with low PC1 loading (low market beta) and high loading on later PCs — these are diversifiers.
+      </div>
+      <div class="heatmap-wrap" id="loadings-heatmap"></div>
+    </div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude: what do the PCA factors represent and how many are enough?</div>
+      <button class="ai-mini-btn" id="ai-pca-btn" onclick="askClaude('pca')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-pca-out"></div>
+  </div>
+
+  <!-- ═══════════════════════════════════ -->
+  <!-- SECTION 2: CLUSTERING              -->
+  <!-- ═══════════════════════════════════ -->
+  <div class="section">
+    <div class="sec-hdr">
+      <span class="sec-num" style="background:var(--purple)">Clustering</span>
+      <div>
+        <div class="sec-title">Asset Clustering — Hierarchical, K-Means and DBSCAN</div>
+        <div class="sec-sub">Group assets by return behaviour · dendrogram · scatter in factor space · outlier detection</div>
+      </div>
+    </div>
+
+    <div class="eb eb-purple">
+      <div class="eb-label">// Why cluster assets?</div>
+      <div class="eb-title">Assets in the same cluster are substitutes — they add redundant risk. Assets across clusters add genuine diversification.</div>
+      <p class="eb-text">Clustering reveals the true structure of the return universe. Two assets that look different (an equity ETF and a high-yield bond ETF) may cluster together because they both carry the same underlying risk — credit/growth exposure. Holding both doesn't diversify; it concentrates. <strong>True diversification requires selecting assets from different clusters</strong>, not just different asset class labels.</p>
+    </div>
+
+    <div class="eb eb-teal">
+      <div class="eb-label">// Mantegna's financial distance</div>
+      <div class="eb-title">d = √(½ × (1 − ρ)) converts correlation to a proper metric — satisfies the triangle inequality</div>
+      <p class="eb-text">Standard Euclidean distance on returns doesn't respect the correlation structure. Mantegna (1999) proposed converting correlation ρ into a distance via d = √(½(1−ρ)). This is a proper metric — it satisfies the triangle inequality, which means hierarchical clustering produces geometrically consistent trees. Assets with ρ=1 have distance 0. Uncorrelated assets (ρ=0) have distance √0.5 ≈ 0.71. Negatively correlated assets (ρ=−1) have maximum distance 1.</p>
+    </div>
+
+    <div class="eb eb-orange">
+      <div class="eb-label">// K-Means vs DBSCAN</div>
+      <div class="eb-title">K-Means forces every asset into a cluster. DBSCAN finds clusters from density — outliers get their own label.</div>
+      <p class="eb-text"><strong>K-Means</strong> partitions N assets into exactly K clusters. Every asset belongs to its nearest centroid. It works well when clusters are roughly spherical and similar in size — which is rarely true for financial assets. The elbow method finds the optimal K by looking for where adding another cluster stops meaningfully reducing within-cluster variance.</p>
+      <p class="eb-text" style="margin-top:8px"><strong>DBSCAN</strong> (Density-Based Spatial Clustering of Applications with Noise) defines clusters as regions of high density separated by low-density regions. Assets in sparse regions get labelled −1 (noise/outlier). In finance, DBSCAN outliers are typically assets with unique return behaviour: commodities, real estate, or assets in idiosyncratic regimes. These outliers are <em>valuable diversifiers</em> — they don't fit the main correlation structure.</p>
+    </div>
+
+    <div class="charts-2">
+      <div class="chart-card">
+        <div class="chart-ttl">Hierarchical Clustering Dendrogram</div>
+        <div class="chart-guide">
+          Assets that merge at low height are tightly correlated — they form natural sub-groups.
+          The <strong>vertical axis = Mantegna distance</strong> at which clusters merge.
+          A horizontal cut at any height gives a flat clustering.
+          Assets that only merge at the very top have very different return profiles — maximum diversification value.
+        </div>
+        <div class="dendrogram-wrap"><svg id="dendrogram-svg" style="min-width:100%"></svg></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-ttl">Asset Scatter — PC1 vs PC2 (coloured by K-Means cluster)</div>
+        <div class="chart-guide">
+          Each point = one asset, positioned by its factor loadings on PC1 and PC2.
+          <strong>Colour = K-Means cluster assignment.</strong>
+          Assets close together in this space co-move with similar factor exposures.
+          Assets in different corners are driven by different risk factors — ideal candidates for diversification.
+        </div>
+        <canvas id="scatter-chart" style="height:280px"></canvas>
+      </div>
+    </div>
+
+    <!-- Cluster membership -->
+    <div class="chart-card">
+      <div class="chart-ttl">Cluster Membership — K-Means vs DBSCAN</div>
+      <div class="chart-guide">K-Means assigns every asset. DBSCAN identifies the "natural" clusters and labels outliers separately.</div>
+      <div id="cluster-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:4px 0"></div>
+    </div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude: what do the clusters tell us and how do K-Means and DBSCAN differ?</div>
+      <button class="ai-mini-btn" id="ai-clust-btn" onclick="askClaude('clustering')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-clust-out"></div>
+  </div>
+
+  <!-- ═══════════════════════════════════ -->
+  <!-- SECTION 3: PORTFOLIOS              -->
+  <!-- ═══════════════════════════════════ -->
+  <div class="section">
+    <div class="sec-hdr">
+      <span class="sec-num" style="background:var(--hrp)">Portfolios</span>
+      <div>
+        <div class="sec-title">Four Portfolio Strategies — Weights, Frontier, Performance</div>
+        <div class="sec-sub">HRP · Markowitz MVO · Minimum Variance · Equal Weight · rolling Sharpe comparison</div>
+      </div>
+    </div>
+
+    <div class="eb eb-green">
+      <div class="eb-label">// Hierarchical Risk Parity — Lopez de Prado (2016)</div>
+      <div class="eb-title">HRP uses the cluster structure to allocate risk — no matrix inversion, no instability</div>
+      <p class="eb-text">Markowitz MVO requires inverting the covariance matrix. With N assets, the covariance matrix has N(N+1)/2 parameters estimated from finite data — the matrix is often near-singular, producing extreme, unstable weights. Small errors in estimates get amplified enormously. <strong>HRP avoids this entirely</strong> by using recursive bisection: split the portfolio into two sub-portfolios along the dendrogram's first split, allocate capital inversely proportional to sub-portfolio variance, then repeat recursively within each sub-portfolio.</p>
+      <div class="eb-formula">α = 1 − Var(left sub-portfolio) / [Var(left) + Var(right)]<br/>Allocate α to left cluster, (1−α) to right cluster — recurse</div>
+      <p class="eb-text">HRP only uses the diagonal of the covariance matrix (individual variances) and the cluster structure — both are stable estimates. It tends to produce more diversified, less concentrated portfolios than MVO and performs better out-of-sample precisely because it doesn't overfit to historical correlations.</p>
+    </div>
+
+    <div class="eb eb-gold">
+      <div class="eb-label">// The efficient frontier</div>
+      <div class="eb-title">The frontier shows every possible return/risk tradeoff — MVO picks one point, but which?</div>
+      <p class="eb-text">The efficient frontier is the set of portfolios that maximise expected return for a given level of risk. Points below the frontier are suboptimal — you could get more return for the same risk. Points above are unachievable with long-only constraints. The tangency portfolio (maximum Sharpe) is where a line from the risk-free rate is tangent to the frontier — this is what MVO targets. The minimum variance portfolio is the leftmost point.</p>
+      <p class="eb-text" style="margin-top:8px">The practical problem: the frontier is estimated from historical data and is highly sensitive to input assumptions. Small changes in expected return estimates shift the tangency portfolio dramatically — MVO is a "garbage in, garbage out" machine for estimation error.</p>
+    </div>
+
+    <!-- Comparison table -->
+    <table class="cmp-table">
+      <thead><tr>
+        <th>Portfolio</th><th>CAGR</th><th>Ann Vol</th><th>Sharpe</th><th>Sortino</th><th>Max DD</th>
+      </tr></thead>
+      <tbody id="cmp-body"></tbody>
+    </table>
+
+    <div class="charts-2">
+      <div class="chart-card">
+        <div class="chart-ttl">Efficient Frontier + Portfolio Locations</div>
+        <div class="chart-guide">
+          The curve = achievable risk/return combinations with long-only constraints.
+          <strong style="color:var(--hrp)">● HRP</strong> ·
+          <strong style="color:var(--mvo)">● MVO</strong> ·
+          <strong style="color:var(--minvar)">● MinVar</strong> ·
+          <strong style="color:var(--ew)">● Equal Weight</strong>
+          MVO should sit on the frontier. HRP may sit below it (not Markowitz-optimal) but outperforms out-of-sample due to robustness.
+        </div>
+        <canvas id="frontier-chart" style="height:280px"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-ttl">Equity Curves — Walk-Forward Backtest</div>
+        <div class="chart-guide">
+          36-month rolling training window, monthly rebalance.
+          <strong style="color:var(--hrp)">— HRP</strong> ·
+          <strong style="color:var(--mvo)">— MVO</strong> ·
+          <strong style="color:var(--minvar)">— MinVar</strong> ·
+          <strong style="color:var(--ew)">— EW</strong>
+          All indexed to 100. Divergence reveals where each strategy's assumptions are rewarded or punished.
+        </div>
+        <canvas id="equity-chart" style="height:280px"></canvas>
+      </div>
+    </div>
+
+    <!-- Weight comparison -->
+    <div class="chart-card">
+      <div class="chart-ttl">Portfolio Weights — Side-by-Side Comparison</div>
+      <div class="chart-guide">
+        Each row = one asset. Bars show allocation across the four strategies.
+        MVO often concentrates in a few assets (estimation-error-driven extremes).
+        HRP and MinVar spread more evenly. Equal weight is perfectly flat by construction.
+        Highly concentrated weights in MVO = fragility.
+      </div>
+      <div id="weight-bars" style="padding:4px 0"></div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-ttl">Rolling 12-Month Sharpe — All Strategies</div>
+      <div class="chart-guide">
+        12-month rolling annualised Sharpe ratio over the backtest period.
+        Periods where HRP stays positive while MVO goes negative = HRP's robustness advantage in action.
+        Periods where MVO leads = the historical covariance estimate was accurate and MVO's concentration paid off.
+        Consistent performance across regimes is more important than peak Sharpe.
+      </div>
+      <canvas id="rolling-sharpe" style="height:240px"></canvas>
+    </div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude: why does HRP beat MVO out-of-sample and what does the equal weight result tell us?</div>
+      <button class="ai-mini-btn" id="ai-port-btn" onclick="askClaude('portfolios')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-port-out"></div>
+  </div>
+
+  </div><!-- /results -->
+</div>
+
+<script>
+let R = null;
+const charts = {};
+const PORT_COLS = {hrp:'#1a4a3a', mvo:'#b8960c', minvar:'#1a3a6b', ew:'#999'};
+const PORT_LABELS = {hrp:'HRP', mvo:'MVO', minvar:'Min Variance', ew:'Equal Weight'};
+const CLUSTER_PALETTE = ['#1a4a3a','#b8960c','#c0392b','#6c3483','#0097a7','#e67e22'];
+
+async function runUnsup() {
+  const btn=document.getElementById('run-btn'), status=document.getElementById('run-status');
+  const bar=document.getElementById('loading-bar');
+  btn.disabled=true; btn.textContent='⏳ Running analysis...';
+  status.textContent='PCA + clustering + 4 portfolio strategies + backtest — ~20 seconds...';
+  bar.style.display='block';
+  try {
+    const controller=new AbortController();
+    const tid=setTimeout(()=>controller.abort(),180000);
+    const res = await fetch('/api/unsup/run',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:controller.signal});
+    clearTimeout(tid);
+    const json = await res.json();
+    if(json.error) throw new Error(json.error);
+    R=json; renderAll();
+    status.textContent=`Done · ${R.run_date} · ${R.n_assets} assets · ${R.n_months} months`;
+    btn.disabled=false; btn.textContent='↺ Re-run';
+  } catch(e) {
+    const msg=e.name==='AbortError'?'Timed out — try re-running':'Error: '+e.message;
+    status.textContent=msg; status.style.color='var(--red)';
+    btn.disabled=false; btn.textContent='▶ Run Analysis';
+  }
+  bar.style.display='none';
+}
+
+function renderAll() {
+  document.getElementById('results').style.display='block';
+  renderPCAStats();
+  renderScree();
+  renderLoadingsChart();
+  renderLoadingsHeatmap();
+  renderDendrogram();
+  renderScatter();
+  renderClusterGrid();
+  renderCmpTable();
+  renderFrontier();
+  renderEquity();
+  renderWeights();
+  renderRollingSharpe();
+}
+
+// ── PCA ─────────────────────────────────────────────────────────────────────
+function renderPCAStats() {
+  const p=R.pca;
+  document.getElementById('pca-stats').innerHTML=[
+    {l:'PC1 Variance',      v:(p.var_explained[0]*100).toFixed(1)+'%', cls:'b'},
+    {l:'PC2 Variance',      v:(p.var_explained[1]*100).toFixed(1)+'%', cls:''},
+    {l:'PC3 Variance',      v:(p.var_explained[2]*100).toFixed(1)+'%', cls:''},
+    {l:'For 80% coverage',  v:p.n_factors_80pct+' factors',            cls:'p'},
+    {l:'K-Means Clusters',  v:R.kmeans.best_k,                         cls:'g'},
+    {l:'DBSCAN Outliers',   v:R.dbscan.n_noise+' assets',              cls:R.dbscan.n_noise>0?'r':''},
+  ].map(s=>`<div class="stat-chip"><div class="sc-label">${s.l}</div><div class="sc-val ${s.cls||''}">${s.v}</div></div>`).join('');
+}
+
+function renderScree() {
+  destroyChart('scree');
+  const p=R.pca;
+  const labels=p.factor_labels.slice(0,8);
+  const varExp=p.var_explained.slice(0,8).map(v=>+(v*100).toFixed(2));
+  const cumVar=p.cum_var_explained.slice(0,8).map(v=>+(v*100).toFixed(2));
+  charts['scree']=new Chart(document.getElementById('scree-chart'),{type:'bar',
+    data:{labels, datasets:[
+      {label:'Variance Explained %', data:varExp, backgroundColor:'rgba(26,58,107,0.7)',borderWidth:0,borderRadius:3, yAxisID:'y'},
+      {label:'Cumulative %', data:cumVar, type:'line', borderColor:'#b8960c', borderWidth:2, pointRadius:4, fill:false, yAxisID:'y2'},
+    ]},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y?.toFixed(1)}%`}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#555',font:{family:'JetBrains Mono',size:10}}},
+        y:{position:'left',grid:{color:'#f5f5f5'},ticks:{color:'#1a3a6b',font:{family:'JetBrains Mono',size:10},callback:v=>v+'%'},
+          title:{display:true,text:'Individual %',color:'#1a3a6b',font:{family:'JetBrains Mono',size:10}}},
+        y2:{position:'right',grid:{display:false},min:0,max:100,ticks:{color:'#b8960c',font:{family:'JetBrains Mono',size:10},callback:v=>v+'%'},
+          title:{display:true,text:'Cumulative %',color:'#b8960c',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+function renderLoadingsChart() {
+  destroyChart('loadings');
+  const p=R.pca;
+  const pc1=p.loadings.map(r=>r[0]);
+  const pc2=p.loadings.map(r=>r[1]||0);
+  const names=R.assets.map(t=>R.asset_names[t]||t);
+  charts['loadings']=new Chart(document.getElementById('loadings-chart'),{type:'bar',
+    data:{labels:names, datasets:[
+      {label:'PC1 loading', data:pc1, backgroundColor:pc1.map(v=>v>=0?'rgba(26,58,107,0.75)':'rgba(192,57,43,0.75)'),borderWidth:0,borderRadius:2},
+      {label:'PC2 loading', data:pc2, backgroundColor:pc2.map(v=>v>=0?'rgba(26,74,58,0.5)':'rgba(184,150,12,0.5)'),borderWidth:0,borderRadius:2},
+    ]},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y?.toFixed(3)}`}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#555',font:{family:'Inter',size:10,weight:'600'},maxRotation:45}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+          title:{display:true,text:'Loading',color:'#999',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+function renderLoadingsHeatmap() {
+  const p=R.pca;
+  const n_show=Math.min(5, p.n_components);
+  const headers=['Asset',...p.factor_labels.slice(0,n_show)];
+  const colour=(v)=>{
+    const t=Math.max(-1,Math.min(1,v));
+    if(t>0) return `rgba(26,74,58,${Math.abs(t)*0.8})`;
+    return `rgba(192,57,43,${Math.abs(t)*0.8})`;
+  };
+  const textCol=(v)=>Math.abs(v)>0.35?'#fff':'#333';
+  let html=`<table class="heatmap-tbl"><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>`;
+  R.assets.forEach((t,i)=>{
+    const name=R.asset_names[t]||t;
+    html+=`<tr><td style="font-weight:700;text-align:left;padding:5px 10px;white-space:nowrap">${name}</td>`;
+    for(let k=0;k<n_show;k++){
+      const v=p.loadings[i]?.[k]??0;
+      html+=`<td style="background:${colour(v)};color:${textCol(v)}">${v.toFixed(3)}</td>`;
+    }
+    html+='</tr>';
+  });
+  html+='</tbody></table>';
+  document.getElementById('loadings-heatmap').innerHTML=html;
+}
+
+// ── Dendrogram ───────────────────────────────────────────────────────────────
+function renderDendrogram() {
+  const h=R.hier;
+  if(!h) return;
+  const assets=h.assets;
+  const order=h.order;
+  const N=assets.length;
+  const W=Math.max(600, N*52);
+  const H=260;
+  const pad={t:20,b:60,l:20,r:20};
+  const innerW=W-pad.l-pad.r, innerH=H-pad.t-pad.b;
+
+  // Reconstruct dendrogram layout
+  const Z=h.linkage;
+  const n_merge=Z.length;
+  // x-positions of leaves (in dendrogram order)
+  const leafX={};
+  order.forEach((idx,pos)=>{ leafX[idx]=pad.l + (pos+0.5)*(innerW/N); });
+
+  // For each merge node, compute x (midpoint of children) and y (height)
+  const nodeX={}; const nodeY={};
+  for(let i=0;i<N;i++) nodeX[i]=leafX[i];
+  const maxH=Math.max(...Z.map(r=>r[2]));
+
+  const toY=(h)=>pad.t + innerH*(1 - h/maxH);
+  const segments=[];
+
+  for(let m=0;m<n_merge;m++){
+    const [li,ri,ht]=Z[m];
+    const newId=N+m;
+    const lx=nodeX[li], rx=nodeX[ri];
+    const cy=toY(ht);
+    nodeX[newId]=(lx+rx)/2;
+    nodeY[newId]=cy;
+    // Draw U-shape
+    const ly=li<N ? H-pad.b : (nodeY[li]||cy);
+    const ry_=ri<N ? H-pad.b : (nodeY[ri]||cy);
+    segments.push(`<line x1="${lx}" y1="${cy}" x2="${lx}" y2="${ly}" stroke="#1a3a6b" stroke-width="1.5" opacity="0.7"/>`);
+    segments.push(`<line x1="${rx}" y1="${cy}" x2="${rx}" y2="${ry_}" stroke="#1a3a6b" stroke-width="1.5" opacity="0.7"/>`);
+    segments.push(`<line x1="${lx}" y1="${cy}" x2="${rx}" y2="${cy}" stroke="#1a3a6b" stroke-width="1.5" opacity="0.7"/>`);
+  }
+
+  // Cluster colours from labels_4
+  const labels=h.labels_4||[];
+  const cmap=['#1a4a3a','#b8960c','#c0392b','#6c3483','#0097a7'];
+  const leafLabels=order.map((idx,pos)=>{
+    const name=(R.asset_names[assets[idx]]||assets[idx]).replace('&','&amp;');
+    const x=leafX[idx];
+    const col=cmap[(labels[idx]??0)-1]||'#555';
+    return `<text x="${x}" y="${H-pad.b+14}" text-anchor="end" transform="rotate(-45,${x},${H-pad.b+14})" font-family="JetBrains Mono,monospace" font-size="10" fill="${col}" font-weight="600">${name}</text>`;
+  });
+
+  document.getElementById('dendrogram-svg').setAttribute('viewBox',`0 0 ${W} ${H}`);
+  document.getElementById('dendrogram-svg').setAttribute('height',H);
+  document.getElementById('dendrogram-svg').setAttribute('width','100%');
+  document.getElementById('dendrogram-svg').innerHTML=segments.join('')+leafLabels.join('');
+}
+
+// ── Scatter ──────────────────────────────────────────────────────────────────
+function renderScatter() {
+  destroyChart('scatter');
+  const sc=R.pc_scatter;
+  const K=R.kmeans.best_k;
+  const datasets=[];
+  for(let k=0;k<K;k++){
+    const pts=sc.assets.map((_,i)=>sc.kmeans_labels[i]===k?{x:sc.pc1[i],y:sc.pc2[i],label:sc.names[i]}:null).filter(Boolean);
+    datasets.push({
+      label:`Cluster ${k+1}`, data:pts.map(p=>({x:p.x,y:p.y})),
+      backgroundColor:CLUSTER_PALETTE[k%CLUSTER_PALETTE.length],
+      pointRadius:7, pointHoverRadius:9,
+    });
+  }
+  charts['scatter']=new Chart(document.getElementById('scatter-chart'),{type:'scatter',
+    data:{datasets},
+    options:{responsive:true,
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:(c)=>{
+            const idx=sc.assets.findIndex((_,i)=>Math.abs(sc.pc1[i]-c.parsed.x)<0.001&&Math.abs(sc.pc2[i]-c.parsed.y)<0.001);
+            return `  ${idx>=0?sc.names[idx]:''}: (${c.parsed.x?.toFixed(3)}, ${c.parsed.y?.toFixed(3)})`;
+          }}}},
+      scales:{
+        x:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+          title:{display:true,text:'PC1 Loading',color:'#999',font:{family:'JetBrains Mono',size:10}}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+          title:{display:true,text:'PC2 Loading',color:'#999',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+// ── Cluster grid ─────────────────────────────────────────────────────────────
+function renderClusterGrid() {
+  const km=R.kmeans, db=R.dbscan;
+  const clrBadge=(key,i)=>CLUSTER_PALETTE[parseInt(key)%CLUSTER_PALETTE.length]||'#999';
+  let html='';
+  // K-Means
+  html+=`<div><div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-bottom:8px;letter-spacing:.1em;text-transform:uppercase">K-Means (K=${km.best_k})</div>`;
+  Object.entries(km.clusters).sort((a,b)=>a[0]-b[0]).forEach(([k,assets],i)=>{
+    const col=CLUSTER_PALETTE[i%CLUSTER_PALETTE.length];
+    html+=`<div style="margin-bottom:8px"><div style="font-size:11px;font-weight:700;color:${col};margin-bottom:4px">Cluster ${parseInt(k)+1}</div>`;
+    html+=`<div style="display:flex;flex-wrap:wrap;gap:4px">${assets.map(t=>`<span style="font-family:'JetBrains Mono',monospace;font-size:10px;background:${col}22;color:${col};border:1px solid ${col};border-radius:999px;padding:2px 8px;font-weight:600">${R.asset_names[t]||t}</span>`).join('')}</div></div>`;
+  });
+  html+='</div>';
+  // DBSCAN
+  html+=`<div><div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-bottom:8px;letter-spacing:.1em;text-transform:uppercase">DBSCAN (${db.n_clusters} clusters, ${db.n_noise} outliers)</div>`;
+  Object.entries(db.clusters).sort((a,b)=>a[0]==='outlier'?1:-1).forEach(([k,assets],i)=>{
+    const isOut=k==='outlier';
+    const col=isOut?'#c0392b':CLUSTER_PALETTE[i%CLUSTER_PALETTE.length];
+    html+=`<div style="margin-bottom:8px"><div style="font-size:11px;font-weight:700;color:${col};margin-bottom:4px">${isOut?'Outliers (unique behaviour)':'Cluster '+(parseInt(k)+1)}</div>`;
+    html+=`<div style="display:flex;flex-wrap:wrap;gap:4px">${assets.map(t=>`<span style="font-family:'JetBrains Mono',monospace;font-size:10px;background:${col}22;color:${col};border:1px solid ${col};border-radius:999px;padding:2px 8px;font-weight:600">${R.asset_names[t]||t}</span>`).join('')}</div></div>`;
+  });
+  html+='</div>';
+  document.getElementById('cluster-grid').innerHTML=html;
+}
+
+// ── Portfolios ───────────────────────────────────────────────────────────────
+function renderCmpTable() {
+  const keys=['hrp','mvo','minvar','ew'];
+  const fmts={cagr:'%',ann_vol:'%',sharpe:'',sortino:'',max_drawdown:'%'};
+  const fields=['cagr','ann_vol','sharpe','sortino','max_drawdown'];
+  document.getElementById('cmp-body').innerHTML=keys.map(k=>{
+    const m=R.metrics[k]||{};
+    return `<tr><td style="font-weight:800;color:${PORT_COLS[k]}">${PORT_LABELS[k]}</td>`+
+      fields.map(f=>`<td style="font-family:'JetBrains Mono',monospace;color:${PORT_COLS[k]}">${m[f]??'—'}${fmts[f]}</td>`).join('')+'</tr>';
+  }).join('');
+}
+
+function renderFrontier() {
+  destroyChart('frontier');
+  const ef=R.efficient_frontier;
+  const datasets=[{
+    label:'Efficient Frontier', data:ef.vols.map((v,i)=>({x:v,y:ef.rets[i]})),
+    borderColor:'#bbb', borderWidth:2, pointRadius:0, showLine:true, fill:false, tension:0.3,
+  }];
+  // Plot each portfolio on the frontier
+  const keys=['hrp','mvo','minvar','ew'];
+  const w=R.weights; const m=R.metrics; const ret=R.metrics;
+  keys.forEach(k=>{
+    const wts=w[k]; const names=w.assets;
+    // Compute annualised return & vol from backtest metrics
+    const vol=m[k]?.ann_vol||0; const r=m[k]?.cagr||0;
+    datasets.push({
+      label:PORT_LABELS[k], data:[{x:vol,y:r}],
+      backgroundColor:PORT_COLS[k], borderColor:PORT_COLS[k],
+      pointRadius:8, pointStyle:'circle', showLine:false,
+    });
+  });
+  charts['frontier']=new Chart(document.getElementById('frontier-chart'),{type:'scatter',
+    data:{datasets},
+    options:{responsive:true,
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: Vol=${c.parsed.x?.toFixed(1)}% Ret=${c.parsed.y?.toFixed(1)}%`}}},
+      scales:{
+        x:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},callback:v=>v+'%'},
+          title:{display:true,text:'Annualised Volatility (%)',color:'#999',font:{family:'JetBrains Mono',size:10}}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},callback:v=>v+'%'},
+          title:{display:true,text:'Annualised Return (%)',color:'#999',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+function renderEquity() {
+  destroyChart('equity');
+  const keys=['hrp','mvo','minvar','ew'];
+  datasets=keys.map(k=>({
+    label:PORT_LABELS[k], data:R.curves[k],
+    borderColor:PORT_COLS[k], borderWidth:k==='hrp'?2.5:1.8,
+    pointRadius:0, fill:false, tension:0.2,
+    borderDash:k==='ew'?[4,3]:[],
+  }));
+  charts['equity']=new Chart(document.getElementById('equity-chart'),{type:'line',
+    data:{labels:R.dates, datasets},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y?.toFixed(1)}`}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+          title:{display:true,text:'Indexed (100 = start)',color:'#999',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+function renderWeights() {
+  const keys=['hrp','mvo','minvar','ew'];
+  const w=R.weights;
+  document.getElementById('weight-bars').innerHTML=w.assets.map((t,i)=>{
+    const name=(R.asset_names[t]||t);
+    const bars=keys.map(k=>{
+      const wt=w[k][i]||0;
+      return `<div class="wt-bar" style="width:${(wt*100).toFixed(1)}%;background:${PORT_COLS[k]}" title="${PORT_LABELS[k]}: ${(wt*100).toFixed(1)}%"></div>`;
+    }).join('');
+    const maxW=Math.max(...keys.map(k=>w[k][i]||0));
+    return `<div class="wt-row">
+      <div class="wt-label" title="${name}">${name}</div>
+      <div class="wt-bars">${bars}</div>
+      <div class="wt-val">${(maxW*100).toFixed(1)}%</div>
+    </div>`;
+  }).join('');
+}
+
+function renderRollingSharpe() {
+  destroyChart('rsharpe');
+  const keys=['hrp','mvo','minvar','ew'];
+  const dates=R.rs_dates;
+  datasets=keys.map(k=>({
+    label:PORT_LABELS[k], data:R.roll_sharpe[k],
+    borderColor:PORT_COLS[k], borderWidth:k==='hrp'?2.5:1.5,
+    pointRadius:0, fill:false, tension:0.3,
+    borderDash:k==='ew'?[4,3]:[],
+  }));
+  // Zero line
+  datasets.push({label:'Zero',data:dates.map(()=>0),borderColor:'rgba(0,0,0,0.1)',borderWidth:1,pointRadius:0,fill:false});
+  charts['rsharpe']=new Chart(document.getElementById('rolling-sharpe'),{type:'line',
+    data:{labels:dates, datasets},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8},filter:i=>i.text!=='Zero'},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>c.dataset.label!=='Zero'?`  ${c.dataset.label}: ${c.parsed.y?.toFixed(3)}`:null}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+          title:{display:true,text:'12-Month Rolling Sharpe',color:'#999',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+function destroyChart(id){if(charts[id]){charts[id].destroy();delete charts[id];}}
+
+function askClaude(section) {
+  if(!R) return;
+  const ids={pca:'ai-pca',clustering:'ai-clust',portfolios:'ai-port'};
+  const id=ids[section];
+  const btn=document.getElementById(id+'-btn'), out=document.getElementById(id+'-out');
+  btn.disabled=true; btn.textContent='Writing...';
+  out.style.display='block'; out.innerHTML='<span class="ai-cursor"></span>';
+  let text='';
+  fetch('/api/unsup/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({section,result:R})})
+  .then(res=>{
+    const reader=res.body.getReader(),dec=new TextDecoder();
+    function pump(){reader.read().then(({done,value})=>{
+      if(done) return;
+      dec.decode(value).split('\n').forEach(line=>{
+        if(!line.startsWith('data: ')) return;
+        const chunk=line.slice(6);
+        if(chunk==='[DONE]'){btn.disabled=false;btn.textContent='↺ Ask Again';const c=out.querySelector('.ai-cursor');if(c)c.remove();return;}
+        if(chunk.startsWith('[ERROR]')){out.innerHTML=`<span style="color:var(--red)">${chunk.replace('[ERROR] ','')}</span>`;btn.disabled=false;btn.textContent='Ask Claude →';return;}
+        text+=chunk.replace(/\|\|/g,'\n');
+        out.innerHTML=text.split('\n\n').filter(p=>p.trim()).map(p=>`<p style="margin-bottom:10px">${p.replace(/\n/g,'<br>')}</p>`).join('')+'<span class="ai-cursor"></span>';
+      });
+      pump();
+    });}
+    pump();
+  }).catch(e=>{out.innerHTML=`<span style="color:var(--red)">Error: ${e.message}</span>`;btn.disabled=false;btn.textContent='Ask Claude →';});
+}
+</script>
+</body>
+</html>

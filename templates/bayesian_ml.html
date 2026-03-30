@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Bayesian ML — CostelloeLabs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --green:#1a4a3a; --green-bg:#e8f0ed; --gold:#b8960c; --gold-bg:#fdf6e3;
+      --red:#c0392b; --red-bg:#fdf0ee; --blue:#1a3a6b; --blue-bg:#eef2f8;
+      --purple:#6c3483; --purple-bg:#f5f0fa; --teal:#0097a7;
+      --text:#111; --muted:#555; --faint:#999; --border:#e0e0e0;
+      --bg:#fff; --off:#f7f7f5; --radius:6px;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); }
+
+    nav { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; padding:0 40px; height:64px; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:100; background:var(--bg); }
+    .nav-logo { font-weight:800; font-size:18px; color:var(--green); text-decoration:none; letter-spacing:-.01em; justify-self:start; }
+    .nav-logo span { color:var(--gold); }
+    .nav-centre { display:flex; gap:2px; justify-content:center; flex-wrap:wrap; }
+    .nav-link { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500; color:var(--muted); text-decoration:none; padding:5px 9px; border-radius:var(--radius); border:1px solid transparent; transition:all .15s; white-space:nowrap; }
+    .nav-link:hover { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; }
+    .nav-link.active { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; font-weight:600; }
+    .nav-right { display:flex; justify-content:flex-end; }
+    .nav-home { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); text-decoration:none; }
+    .nav-home:hover { color:var(--green); }
+
+    .page { max-width:1200px; margin:0 auto; padding:36px 48px 80px; }
+    .eyebrow { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); margin-bottom:6px; }
+    .page-title { font-size:clamp(22px,3vw,36px); font-weight:900; letter-spacing:-.03em; margin-bottom:8px; }
+    .page-sub { font-size:13px; color:var(--muted); line-height:1.6; max-width:640px; margin-bottom:28px; }
+
+    /* ── Controls ── */
+    .controls-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:20px; }
+    .ticker-input { font-family:'JetBrains Mono',monospace; font-size:13px; font-weight:600; background:var(--bg); border:2px solid var(--border); color:var(--text); padding:9px 14px; border-radius:var(--radius); outline:none; width:110px; text-transform:uppercase; transition:border-color .15s; }
+    .ticker-input:focus { border-color:var(--green); }
+    .pair-select { font-family:'JetBrains Mono',monospace; font-size:12px; background:var(--bg); border:1.5px solid var(--border); color:var(--text); padding:9px 12px; border-radius:var(--radius); outline:none; cursor:pointer; }
+    .run-btn { font-family:'Inter',sans-serif; font-size:13px; font-weight:700; background:var(--green); color:#fff; border:none; padding:10px 22px; border-radius:var(--radius); cursor:pointer; transition:all .15s; }
+    .run-btn:hover { background:#0f2d24; }
+    .run-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+    .run-status { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--faint); }
+    .loading-bar { height:3px; background:var(--border); border-radius:2px; overflow:hidden; margin-bottom:28px; display:none; }
+    .loading-fill { height:100%; background:var(--purple); animation:load 1.8s ease-in-out infinite; }
+    @keyframes load { 0%{width:0;margin-left:0} 50%{width:60%;margin-left:20%} 100%{width:0;margin-left:100%} }
+
+    /* ── Model sections ── */
+    .model-section { margin-bottom:44px; }
+    .model-hdr { display:flex; align-items:flex-start; gap:14px; margin-bottom:16px; padding-bottom:14px; border-bottom:2px solid var(--border); }
+    .model-num { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:700; color:#fff; padding:4px 10px; border-radius:3px; white-space:nowrap; margin-top:3px; }
+    .model-title { font-size:18px; font-weight:900; letter-spacing:-.02em; margin-bottom:3px; }
+    .model-subtitle { font-size:13px; color:var(--muted); line-height:1.5; }
+
+    /* ── Explainer boxes ── */
+    .explain-box { border-radius:var(--radius); padding:16px 20px; margin-bottom:16px; border-left:4px solid; border:1px solid; }
+    .eb-blue   { background:var(--blue-bg);   border-color:#b0c4de; border-left-color:var(--blue); }
+    .eb-purple { background:var(--purple-bg); border-color:#c8a8e0; border-left-color:var(--purple); }
+    .eb-gold   { background:var(--gold-bg);   border-color:#e8d08a; border-left-color:var(--gold); }
+    .eb-green  { background:var(--green-bg);  border-color:#c0d8cf; border-left-color:var(--green); }
+    .eb-red    { background:var(--red-bg);    border-color:#f0c8c4; border-left-color:var(--red); }
+    .eb-label  { font-family:'JetBrains Mono',monospace; font-size:9px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; margin-bottom:6px; }
+    .eb-blue .eb-label   { color:var(--blue); }
+    .eb-purple .eb-label { color:var(--purple); }
+    .eb-gold .eb-label   { color:var(--gold); }
+    .eb-green .eb-label  { color:var(--green); }
+    .eb-red .eb-label    { color:var(--red); }
+    .eb-title  { font-size:13px; font-weight:800; margin-bottom:6px; }
+    .eb-text   { font-size:13px; color:var(--muted); line-height:1.7; }
+    .eb-formula { font-family:'JetBrains Mono',monospace; font-size:12px; background:rgba(0,0,0,.04); border-radius:3px; padding:8px 12px; margin:8px 0; color:var(--text); }
+
+    /* ── Stats ── */
+    .stats-row { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+    .stat-chip { background:var(--off); border:1px solid var(--border); border-radius:var(--radius); padding:8px 14px; }
+    .sc-label { font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); margin-bottom:3px; }
+    .sc-val { font-family:'JetBrains Mono',monospace; font-size:15px; font-weight:700; color:var(--green); }
+    .sc-val.r { color:var(--red); } .sc-val.b { color:var(--blue); } .sc-val.p { color:var(--purple); } .sc-val.g { color:var(--gold); }
+
+    /* ── Charts ── */
+    .chart-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:20px; margin-bottom:14px; }
+    .chart-ttl  { font-size:13px; font-weight:800; letter-spacing:-.01em; margin-bottom:3px; }
+    .chart-guide { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-bottom:14px; line-height:1.6; }
+    .charts-2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+
+    /* ── Regime badges ── */
+    .regime-strip { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; }
+    .regime-badge { font-family:'JetBrains Mono',monospace; font-size:12px; padding:6px 14px; border-radius:999px; border:1.5px solid; }
+    .rb-bull    { color:var(--green);  background:var(--green-bg);   border-color:#c0d8cf; }
+    .rb-neutral { color:var(--gold);   background:var(--gold-bg);    border-color:#e8d08a; }
+    .rb-bear    { color:var(--red);    background:var(--red-bg);     border-color:#f0c8c4; }
+
+    /* ── CI bar ── */
+    .ci-bar-wrap { background:var(--off); border:1px solid var(--border); border-radius:var(--radius); padding:16px 20px; margin-bottom:16px; }
+    .ci-label { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); margin-bottom:10px; }
+    .ci-track { height:20px; background:var(--border); border-radius:10px; position:relative; margin-bottom:6px; overflow:hidden; }
+    .ci-fill  { height:100%; border-radius:10px; background:var(--purple); opacity:0.35; position:absolute; }
+    .ci-mean  { height:100%; width:3px; background:var(--purple); position:absolute; border-radius:2px; }
+    .ci-zero  { height:100%; width:2px; background:var(--muted); opacity:0.3; position:absolute; }
+    .ci-ticks { display:flex; justify-content:space-between; font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); }
+
+    /* ── AI ── */
+    .ai-strip { display:flex; align-items:center; gap:10px; background:var(--off); border:1px solid var(--border); border-radius:var(--radius); padding:10px 14px; margin-bottom:16px; }
+    .ai-strip-label { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); flex:1; }
+    .ai-mini-btn { font-family:'JetBrains Mono',monospace; font-size:11px; background:var(--purple); color:#fff; border:none; padding:6px 14px; border-radius:999px; cursor:pointer; transition:all .15s; white-space:nowrap; }
+    .ai-mini-btn:hover { background:#4a2360; }
+    .ai-mini-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+    .ai-output { font-size:13px; line-height:1.8; color:var(--text); padding:14px 0 4px; display:none; }
+    .ai-cursor { display:inline-block; width:2px; height:1em; background:var(--purple); margin-left:2px; animation:blink .7s ease-in-out infinite; vertical-align:text-bottom; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+
+    @media(max-width:960px){
+      nav { padding:0 16px; } .nav-centre { display:none; }
+      .page { padding:20px 16px 60px; }
+      .charts-2 { grid-template-columns:1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">Costelloe<span>Labs</span></a>
+  <div class="nav-rows">
+    <div class="nav-row">
+      <span class="nav-row-label">Apps</span>
+      <a class="nav-link" href="/dashboard">RTR</a>
+    <a class="nav-link" href="/yield-curve">Yield Curve</a>
+    <a class="nav-link" href="/vol-surface">Vol Surface</a>
+    <a class="nav-link" href="/factor-analyzer">Factor</a>
+    <a class="nav-link" href="/correlations">Correlations</a>
+    <a class="nav-link" href="/momentum">Momentum</a>
+    <a class="nav-link" href="/monte-carlo">Monte Carlo</a>
+    <a class="nav-link" href="/vol-targeting">Vol Target</a>
+    </div>
+    <div class="nav-row">
+      <span class="nav-row-label">ML</span>
+      <a class="nav-link ml" href="/time-series">Time Series</a>
+    <a class="nav-link ml active" href="/bayesian-ml">Bayesian</a>
+    <a class="nav-link ml" href="/random-forest">Random Forest</a>
+    <a class="nav-link ml" href="/boosting">Boosting</a>
+    <a class="nav-link ml" href="/unsupervised">Unsupervised</a>
+    <a class="nav-link ml" href="/autoencoders">Autoencoders</a>
+    <a class="nav-link ml" href="/gans">GANs</a>
+    </div>
+  </div>
+  <div class="nav-right"><a class="nav-home" href="/">← All Apps</a></div>
+</nav>
+
+<div class="page">
+
+  <div class="eyebrow">// ML-02 — Bayesian ML</div>
+  <h1 class="page-title">Bayesian ML — Dynamic Sharpe Ratios &amp; Pairs Trading</h1>
+  <p class="page-sub">Classical statistics gives you a single number for the Sharpe ratio. Bayesian inference gives you a full probability distribution — showing not just what you think the Sharpe is, but how confident you are. We then use that uncertainty to size trades more intelligently.</p>
+
+  <div class="controls-row">
+    <input class="ticker-input" id="ticker-input" type="text" value="SPY" placeholder="SPY" maxlength="6" onkeydown="if(event.key==='Enter')runModels()"/>
+    <select class="pair-select" id="pair-select">
+      <option value="spy_qqq">Pair: SPY / QQQ</option>
+      <option value="gld_tlt">Pair: GLD / TLT</option>
+    </select>
+    <button class="run-btn" id="run-btn" onclick="runModels()">▶ Run Bayesian Models</button>
+    <div class="run-status" id="run-status">MCMC sampling takes ~60–90 seconds — worth it</div>
+  </div>
+  <div class="loading-bar" id="loading-bar"><div class="loading-fill"></div></div>
+
+  <div id="results" style="display:none">
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!-- MODEL 1: BAYESIAN SHARPE RATIO                -->
+  <!-- ══════════════════════════════════════════════ -->
+  <div class="model-section">
+    <div class="model-hdr">
+      <span class="model-num" style="background:var(--purple)">Model 1</span>
+      <div>
+        <div class="model-title">Bayesian Sharpe Ratio Estimation</div>
+        <div class="model-subtitle">Metropolis-Hastings MCMC · posterior distribution over Sharpe · credible intervals vs classical point estimate</div>
+      </div>
+    </div>
+
+    <div class="explain-box eb-purple">
+      <div class="eb-label">// The problem with classical Sharpe</div>
+      <div class="eb-title">A single number hides everything you actually need to know</div>
+      <p class="eb-text">The classical Sharpe ratio is just <strong>mean return / standard deviation</strong>. It's one number — it tells you nothing about how uncertain that estimate is. If you have 2 years of data, is a Sharpe of 0.8 reliably positive, or could it easily be -0.2 by chance? Classical statistics can't answer that cleanly.</p>
+      <p class="eb-text" style="margin-top:8px">Bayesian inference solves this by treating the Sharpe ratio as a <strong>random variable</strong> — not a fixed unknown number, but a distribution of plausible values given the data. We sample from that distribution using MCMC.</p>
+    </div>
+
+    <div class="explain-box eb-blue">
+      <div class="eb-label">// How it works: MCMC in plain English</div>
+      <div class="eb-title">Metropolis-Hastings explores the space of plausible Sharpe values</div>
+      <p class="eb-text">Imagine you're trying to find where most of the probability lives in a hilly landscape. The Metropolis-Hastings algorithm starts somewhere, proposes a small random step, and decides whether to accept based on whether the new point has higher probability. Over thousands of iterations, the chain of accepted points traces out the posterior distribution.</p>
+      <div class="eb-formula">p(μ, σ | data) ∝ p(data | μ, σ) × p(μ) × p(σ)<br/>
+Sharpe = μ / σ × √252   →  posterior over Sharpe via MCMC</div>
+      <p class="eb-text"><strong>Credible interval</strong>: the 80% credible interval [lo, hi] means "there is an 80% probability the true Sharpe lies between lo and hi given this data." This is fundamentally different from a classical confidence interval, which makes a statement about repeated experiments.</p>
+    </div>
+
+    <div class="stats-row" id="sharpe-stats"></div>
+
+    <!-- Posterior distribution histogram -->
+    <div class="chart-card">
+      <div class="chart-ttl">Posterior Distribution of the Sharpe Ratio</div>
+      <div class="chart-guide">
+        <strong>Purple bars</strong> = how many MCMC samples fell in each Sharpe bin. The distribution shows all plausible values.
+        <strong>Dashed green line</strong> = classical point estimate (single number).
+        <strong>Purple vertical line</strong> = posterior mean.
+        <strong>Shaded region</strong> = 80% credible interval — the true Sharpe is likely somewhere in here.
+        A wide distribution = high uncertainty. A narrow, positive distribution = confident the strategy works.
+      </div>
+      <canvas id="posterior-chart" style="height:280px"></canvas>
+    </div>
+
+    <!-- CI visualisation bar -->
+    <div class="ci-bar-wrap">
+      <div class="ci-label">// Sharpe ratio credible intervals</div>
+      <div id="ci-bar-container"></div>
+    </div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude: what does this posterior distribution tell us about the strategy?</div>
+      <button class="ai-mini-btn" id="ai-sharpe-btn" onclick="askClaude('sharpe')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-sharpe-out"></div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!-- MODEL 2: ROLLING BAYESIAN SHARPE + REGIMES   -->
+  <!-- ══════════════════════════════════════════════ -->
+  <div class="model-section">
+    <div class="model-hdr">
+      <span class="model-num" style="background:var(--blue)">Model 2</span>
+      <div>
+        <div class="model-title">Rolling Bayesian Sharpe &amp; Regime Detection</div>
+        <div class="model-subtitle">252-day rolling window · posterior mean + 80% credible band · bull/bear/neutral regime classification</div>
+      </div>
+    </div>
+
+    <div class="explain-box eb-gold">
+      <div class="eb-label">// Why roll the window?</div>
+      <div class="eb-title">Markets aren't stationary — a good Sharpe in 2019 tells you little about 2022</div>
+      <p class="eb-text">A single Sharpe ratio computed over 5 years assumes the market environment is constant. It isn't. By rolling a 252-day window and running MCMC at each step, we get a <strong>time-varying view of the strategy's risk-adjusted performance</strong> — and we carry forward the uncertainty.</p>
+      <p class="eb-text" style="margin-top:8px">The <strong>shaded credible band</strong> around the rolling mean shows periods where we're confident the Sharpe is positive (band entirely above zero) vs uncertain (band crosses zero). This directly informs position sizing: size up in confident bull regimes, size down or exit when uncertain.</p>
+    </div>
+
+    <div class="regime-strip" id="regime-strip"></div>
+
+    <div class="chart-card">
+      <div class="chart-ttl">Rolling Posterior Mean Sharpe with 80% Credible Band</div>
+      <div class="chart-guide">
+        <strong>Purple line</strong> = posterior mean Sharpe (from MCMC each rolling window) ·
+        <strong>Purple shading</strong> = 80% credible band (10th to 90th percentile of posterior) ·
+        <strong>Gold dashed</strong> = classical Sharpe (rolling point estimate) ·
+        <strong>Zero line</strong> = the critical threshold. When the band is entirely above zero, you can be confident the strategy is adding value. When it crosses, you cannot.
+      </div>
+      <canvas id="rolling-chart" style="height:280px"></canvas>
+    </div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude: interpret the regime breakdown and what it means for allocation</div>
+      <button class="ai-mini-btn" id="ai-rolling-btn" onclick="askClaude('rolling')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-rolling-out"></div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!-- MODEL 3: BAYESIAN PAIRS TRADING              -->
+  <!-- ══════════════════════════════════════════════ -->
+  <div class="model-section">
+    <div class="model-hdr">
+      <span class="model-num" style="background:var(--teal)">Model 3</span>
+      <div>
+        <div class="model-title" id="pairs-title">Bayesian Pairs Trading</div>
+        <div class="model-subtitle">Kalman filter hedge ratio → z-score strategy → Bayesian position sizing via P(revert)</div>
+      </div>
+    </div>
+
+    <div class="explain-box eb-green">
+      <div class="eb-label">// What Bayesian position sizing adds</div>
+      <div class="eb-title">Instead of all-in or flat, scale position by your confidence in the trade</div>
+      <p class="eb-text">The standard z-score strategy says: if |z| > 2, enter full position; if |z| &lt; 0.5, exit. It's binary. The Bayesian enhancement asks: <strong>given the history of the spread, what is the probability it will actually mean-revert?</strong> We run MCMC on the spread returns and estimate P(spread reverts), then scale the position by that probability.</p>
+      <div class="eb-formula">Position_Bayesian = sign(z) × max(0, 2 × P(revert) − 1)</div>
+      <p class="eb-text">When P(revert) = 0.9 → full position. When P(revert) = 0.6 → 20% position. When P(revert) = 0.5 → flat. This means we <strong>automatically size down</strong> when the spread is wide but the Bayesian model isn't confident it will close.</p>
+    </div>
+
+    <div class="explain-box eb-red">
+      <div class="eb-label">// How to read the three charts below</div>
+      <div class="eb-title">Each chart shows a different layer of the strategy</div>
+      <p class="eb-text"><strong>Top left — Kalman β</strong>: the time-varying hedge ratio. Tells you how many units of asset B to hold per unit of A. Should drift slowly — sharp jumps mean the relationship is changing.</p>
+      <p class="eb-text" style="margin-top:8px"><strong>Top right — P(revert)</strong>: the Bayesian probability that the spread will mean-revert from its current position. Below 0.5 = uncertain, the model suggests staying flat. Above 0.7 = confident.</p>
+      <p class="eb-text" style="margin-top:8px"><strong>Bottom — Equity curves</strong>: gold = standard z-score strategy (binary), green = Bayesian-scaled strategy. If Bayesian has a better Sharpe with lower drawdown, the uncertainty-aware sizing is adding value.</p>
+    </div>
+
+    <div class="stats-row" id="pairs-stats"></div>
+
+    <div class="charts-2">
+      <div class="chart-card">
+        <div class="chart-ttl">Kalman Filter — Dynamic Hedge Ratio β</div>
+        <div class="chart-guide">
+          Time-varying relationship between the two assets.
+          A drifting β means the pair is slowly decoupling.
+          A stable β confirms a robust cointegration relationship.
+        </div>
+        <canvas id="kalman-chart" style="height:220px"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-ttl">P(Revert) — Bayesian Confidence in the Trade</div>
+        <div class="chart-guide">
+          Probability the spread will mean-revert, estimated from MCMC on spread returns.
+          <strong>Above 0.7</strong> = enter with confidence.
+          <strong>Below 0.5</strong> = stay flat regardless of z-score.
+          Dashed line at 0.5 = the uncertainty threshold.
+        </div>
+        <canvas id="prevert-chart" style="height:220px"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-ttl">Equity Curve — Bayesian vs Fixed Z-Score Strategy</div>
+      <div class="chart-guide">
+        <strong>Gold</strong> = standard z-score (binary entry/exit, full size) ·
+        <strong>Green</strong> = Bayesian-scaled (position proportional to P(revert)) ·
+        The Bayesian strategy should have smoother returns and lower drawdowns in uncertain regimes,
+        at the cost of smaller gains in high-confidence periods.
+      </div>
+      <canvas id="equity-chart" style="height:220px"></canvas>
+    </div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude: does Bayesian position sizing improve the strategy, and what are the risks?</div>
+      <button class="ai-mini-btn" id="ai-pairs-btn" onclick="askClaude('pairs')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-pairs-out"></div>
+  </div>
+
+  </div><!-- /results -->
+</div><!-- /page -->
+
+<script>
+let R = null;
+let charts = {};
+
+async function runModels() {
+  const btn    = document.getElementById('run-btn');
+  const status = document.getElementById('run-status');
+  const bar    = document.getElementById('loading-bar');
+  const ticker = document.getElementById('ticker-input').value.trim().toUpperCase() || 'SPY';
+  const pair   = document.getElementById('pair-select').value;
+
+  btn.disabled = true; btn.textContent = '⏳ Running MCMC...';
+  status.textContent = 'Sampling from posterior — MCMC takes ~60–90 seconds, be patient...';
+  bar.style.display = 'block';
+
+  try {
+    const res  = await fetch('/api/bayes/run', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ticker, pair_id: pair }) });
+    const json = await res.json();
+    if (json.error) throw new Error(json.error);
+    R = json;
+    renderAll();
+    status.textContent = `Done · ${ticker} · ${R.pair.label} · ${R.run_date}`;
+    btn.disabled = false; btn.textContent = '↺ Re-run';
+  } catch(e) {
+    status.textContent = 'Error: ' + e.message; status.style.color = 'var(--red)';
+    btn.disabled = false; btn.textContent = '▶ Run Bayesian Models';
+  }
+  bar.style.display = 'none';
+}
+
+function renderAll() {
+  document.getElementById('results').style.display = 'block';
+  renderSharpe();
+  renderRolling();
+  renderPairs();
+}
+
+// ── Model 1: Bayesian Sharpe ──────────────────────────────────────────────
+function renderSharpe() {
+  const ss = R.sharpe_summary, ms = R.mu_summary, vs = R.sigma_summary;
+
+  document.getElementById('sharpe-stats').innerHTML = [
+    { l:'Classical Sharpe', v: R.sharpe_classical,             cls: R.sharpe_classical > 0 ? '' : 'r' },
+    { l:'Posterior Mean',   v: ss.mean,                        cls: 'p' },
+    { l:'80% CI',           v: `[${ss.ci_10}, ${ss.ci_90}]`,  cls: '' },
+    { l:'95% CI',           v: `[${ss.ci_2_5}, ${ss.ci_97_5}]`,cls:'' },
+    { l:'P(Sharpe > 0)',    v: (ss.prob_positive*100).toFixed(1)+'%', cls: ss.prob_positive > 0.8 ? '' : ss.prob_positive > 0.5 ? 'g' : 'r' },
+    { l:'MCMC Accept Rate', v: (R.acceptance_rate*100).toFixed(1)+'%', cls: '' },
+  ].map(s => `<div class="stat-chip"><div class="sc-label">${s.l}</div><div class="sc-val ${s.cls||''}">${s.v}</div></div>`).join('');
+
+  // Posterior histogram
+  destroyChart('posterior');
+  const h = R.posterior_hist;
+  const classicalIdx = Math.round((R.sharpe_classical - h.bins[0]) / (h.bins[1] - h.bins[0]));
+  const meanIdx      = Math.round((ss.mean - h.bins[0]) / (h.bins[1] - h.bins[0]));
+
+  charts['posterior'] = new Chart(document.getElementById('posterior-chart'), {
+    type:'bar',
+    data:{
+      labels: h.bins,
+      datasets:[{
+        label:'Posterior samples',
+        data: h.counts,
+        backgroundColor: h.bins.map(b => b < 0 ? 'rgba(192,57,43,0.3)' : 'rgba(108,52,131,0.35)'),
+        borderColor:     h.bins.map(b => b < 0 ? '#c0392b' : '#6c3483'),
+        borderWidth:1, borderRadius:1,
+      }]
+    },
+    options:{
+      responsive:true,
+      plugins:{
+        legend:{display:false},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,
+          bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{title:i=>`Sharpe ≈ ${parseFloat(i[0].label).toFixed(2)}`, label:c=>`  Samples: ${c.parsed.y.toLocaleString()}`}},
+        annotation:{annotations:{
+          meanLine:{type:'line',xMin:ss.mean,xMax:ss.mean,borderColor:'#6c3483',borderWidth:2.5,label:{content:'Posterior mean',display:true}},
+          classicalLine:{type:'line',xMin:R.sharpe_classical,xMax:R.sharpe_classical,borderColor:'#1a4a3a',borderWidth:2,borderDash:[4,3]},
+        }}
+      },
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:9},maxTicksLimit:12,callback:v=>parseFloat(v).toFixed(1)},
+           title:{display:true,text:'Sharpe Ratio',color:'#999',font:{family:'JetBrains Mono',size:10}}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+           title:{display:true,text:'MCMC samples',color:'#999',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+
+  // CI bar visualisation
+  const range = Math.max(Math.abs(ss.ci_2_5), Math.abs(ss.ci_97_5)) * 1.3;
+  const toX = v => ((v + range) / (2 * range) * 100).toFixed(1) + '%';
+  const ciW = ((ss.ci_97_5 - ss.ci_2_5) / (2*range) * 100).toFixed(1) + '%';
+  const ci8W = ((ss.ci_90 - ss.ci_10) / (2*range) * 100).toFixed(1) + '%';
+  document.getElementById('ci-bar-container').innerHTML = `
+    <div style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-bottom:4px">
+        <span>95% Credible Interval</span><span>[${ss.ci_2_5} → ${ss.ci_97_5}]</span>
+      </div>
+      <div class="ci-track">
+        <div class="ci-zero"  style="left:${toX(0)}"></div>
+        <div class="ci-fill"  style="left:${toX(ss.ci_2_5)};width:${ciW}"></div>
+        <div class="ci-mean"  style="left:${toX(ss.mean)}"></div>
+      </div>
+    </div>
+    <div>
+      <div style="display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-bottom:4px">
+        <span>80% Credible Interval</span><span>[${ss.ci_10} → ${ss.ci_90}]</span>
+      </div>
+      <div class="ci-track">
+        <div class="ci-zero"  style="left:${toX(0)}"></div>
+        <div class="ci-fill"  style="left:${toX(ss.ci_10)};width:${ci8W};opacity:0.5"></div>
+        <div class="ci-mean"  style="left:${toX(ss.mean)}"></div>
+      </div>
+    </div>
+    <div class="ci-ticks" style="margin-top:6px">
+      <span>${(-range).toFixed(1)}</span><span>0</span><span>${range.toFixed(1)}</span>
+    </div>`;
+}
+
+// ── Model 2: Rolling Sharpe + Regimes ────────────────────────────────────
+function renderRolling() {
+  const rs  = R.rolling_sharpe;
+  const reg = R.regimes;
+
+  document.getElementById('regime-strip').innerHTML = `
+    <div class="regime-badge rb-bull">▲ Bull: ${reg.bull_pct}% of periods</div>
+    <div class="regime-badge rb-neutral">— Neutral: ${reg.neutral_pct}% of periods</div>
+    <div class="regime-badge rb-bear">▼ Bear: ${reg.bear_pct}% of periods</div>`;
+
+  destroyChart('rolling');
+  charts['rolling'] = new Chart(document.getElementById('rolling-chart'), {
+    type:'line',
+    data:{
+      labels: rs.dates,
+      datasets:[
+        { label:'Bayesian mean', data:rs.mean,      borderColor:'#6c3483', borderWidth:2.5, pointRadius:0, fill:false, tension:0.3 },
+        { label:'80% CI upper', data:rs.ci_hi,      borderColor:'rgba(108,52,131,0.2)', borderWidth:1, pointRadius:0, fill:'+1', backgroundColor:'rgba(108,52,131,0.12)', tension:0.3 },
+        { label:'80% CI lower', data:rs.ci_lo,      borderColor:'rgba(108,52,131,0.2)', borderWidth:1, pointRadius:0, fill:false, tension:0.3 },
+        { label:'Classical',    data:rs.classical,  borderColor:'#b8960c', borderWidth:1.5, borderDash:[4,3], pointRadius:0, fill:false, tension:0.3 },
+        { label:'Zero',         data:rs.dates.map(()=>0), borderColor:'rgba(0,0,0,0.15)', borderWidth:1, pointRadius:0, fill:false },
+      ]
+    },
+    options:{
+      responsive:true, interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8},
+          filter:item=>!['80% CI upper','80% CI lower','Zero'].includes(item.label)},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,
+          titleFont:{family:'JetBrains Mono',size:10},bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>c.dataset.label!=='Zero'?`  ${c.dataset.label}: ${c.parsed.y?.toFixed(3)}`:null}}
+      },
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+           title:{display:true,text:'Sharpe Ratio (annualised)',color:'#999',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+// ── Model 3: Bayesian Pairs ───────────────────────────────────────────────
+function renderPairs() {
+  const pr = R.pairs, k = R.kalman, pair = R.pair;
+  document.getElementById('pairs-title').textContent = `Bayesian Pairs Trading — ${pair.label}`;
+
+  document.getElementById('pairs-stats').innerHTML = [
+    { l:'Fixed Strategy Return',  v: pr.ret_fixed+'%',   cls: pr.ret_fixed > 0 ? '' : 'r' },
+    { l:'Bayesian Strategy Return',v: pr.ret_bayes+'%',  cls: pr.ret_bayes > 0 ? '' : 'r' },
+    { l:'Fixed Sharpe',           v: pr.sharpe_fixed,    cls: pr.sharpe_fixed > pr.sharpe_bayes ? '' : 'b' },
+    { l:'Bayesian Sharpe',        v: pr.sharpe_bayes,    cls: pr.sharpe_bayes > pr.sharpe_fixed ? 'p' : '' },
+    { l:'Current Kalman β',       v: k.current_beta,     cls: 'b' },
+  ].map(s=>`<div class="stat-chip"><div class="sc-label">${s.l}</div><div class="sc-val ${s.cls||''}">${s.v}</div></div>`).join('');
+
+  // Kalman chart
+  destroyChart('kalman');
+  charts['kalman'] = new Chart(document.getElementById('kalman-chart'), {
+    type:'line',
+    data:{labels:k.dates_ds,datasets:[{label:'Kalman β',data:k.betas_ds,borderColor:'#0097a7',borderWidth:2,pointRadius:0,fill:false,tension:0.3}]},
+    options:simpleOpts('Hedge Ratio β')
+  });
+
+  // P(revert) chart
+  destroyChart('prevert');
+  charts['prevert'] = new Chart(document.getElementById('prevert-chart'), {
+    type:'line',
+    data:{labels:pr.dates,datasets:[
+      {label:'P(revert)',data:pr.prob_revert,borderColor:'#6c3483',backgroundColor:'rgba(108,52,131,0.07)',borderWidth:2,pointRadius:0,fill:true,tension:0.3},
+      {label:'0.5 threshold',data:pr.dates.map(()=>0.5),borderColor:'rgba(0,0,0,0.15)',borderWidth:1,borderDash:[4,3],pointRadius:0,fill:false},
+    ]},
+    options:{
+      responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:6},filter:i=>i.label!=='0.5 threshold'},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>c.dataset.label!=='0.5 threshold'?`  ${c.dataset.label}: ${c.parsed.y?.toFixed(3)}`:null}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+        y:{grid:{color:'#f5f5f5'},min:0,max:1,ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},callback:v=>(v*100).toFixed(0)+'%'},
+          title:{display:true,text:'P(Spread Reverts)',color:'#999',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+
+  // Equity curve
+  destroyChart('equity');
+  charts['equity'] = new Chart(document.getElementById('equity-chart'), {
+    type:'line',
+    data:{labels:pr.equity_dates,datasets:[
+      {label:'Bayesian strategy',data:pr.equity_bayes,borderColor:'#1a4a3a',backgroundColor:'rgba(26,74,58,0.07)',borderWidth:2.5,pointRadius:0,fill:true,tension:0.2},
+      {label:'Fixed z-score',   data:pr.equity_fixed,borderColor:'#b8960c',backgroundColor:'transparent',borderWidth:1.5,borderDash:[4,3],pointRadius:0,fill:false,tension:0.2},
+      {label:'Flat (1.0)',data:pr.equity_dates.map(()=>1),borderColor:'rgba(0,0,0,0.1)',borderWidth:1,pointRadius:0,fill:false},
+    ]},
+    options:{
+      responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8},filter:i=>i.label!=='Flat (1.0)'},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>c.dataset.label!=='Flat (1.0)'?`  ${c.dataset.label}: ${c.parsed.y?.toFixed(3)}`:null}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+          title:{display:true,text:'Cumulative P&L',color:'#999',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+function simpleOpts(yLabel) {
+  return {
+    responsive:true, interaction:{mode:'index',intersect:false},
+    plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+      tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+        callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y?.toFixed(4)}`}}},
+    scales:{
+      x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+      y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+        title:{display:true,text:yLabel,color:'#999',font:{family:'JetBrains Mono',size:10}}}
+    }
+  };
+}
+
+function destroyChart(id) { if(charts[id]){charts[id].destroy();delete charts[id];} }
+
+// ── Ask Claude ────────────────────────────────────────────────────────────
+function askClaude(section) {
+  if (!R) return;
+  const ids = { sharpe:'ai-sharpe', rolling:'ai-rolling', pairs:'ai-pairs' };
+  const id  = ids[section] || 'ai-sharpe';
+  const btn = document.getElementById(id+'-btn');
+  const out = document.getElementById(id+'-out');
+  btn.disabled = true; btn.textContent = 'Writing...';
+  out.style.display = 'block';
+  out.innerHTML = '<span class="ai-cursor"></span>';
+  let text = '';
+
+  fetch('/api/bayes/explain', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ section, result: R })
+  }).then(res => {
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    function pump() {
+      reader.read().then(({done,value}) => {
+        if (done) return;
+        dec.decode(value).split('\n').forEach(line => {
+          if (!line.startsWith('data: ')) return;
+          const chunk = line.slice(6);
+          if (chunk === '[DONE]') {
+            btn.disabled = false; btn.textContent = '↺ Ask Again';
+            const cur = out.querySelector('.ai-cursor'); if (cur) cur.remove(); return;
+          }
+          if (chunk.startsWith('[ERROR]')) {
+            out.innerHTML = `<span style="color:var(--red)">${chunk.replace('[ERROR] ','')}</span>`;
+            btn.disabled = false; btn.textContent = 'Ask Claude →'; return;
+          }
+          text += chunk.replace(/\|\|/g, '\n');
+          out.innerHTML = text.split('\n\n').filter(p=>p.trim()).map(p=>`<p style="margin-bottom:10px">${p.replace(/\n/g,'<br>')}</p>`).join('') + '<span class="ai-cursor"></span>';
+        });
+        pump();
+      });
+    }
+    pump();
+  }).catch(e => { out.innerHTML = `<span style="color:var(--red)">Error: ${e.message}</span>`; btn.disabled=false; btn.textContent='Ask Claude →'; });
+}
+</script>
+</body>
+</html>

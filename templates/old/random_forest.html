@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Random Forest — CostelloeLabs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --green:#1a4a3a;--green-bg:#e8f0ed;--gold:#b8960c;--gold-bg:#fdf6e3;
+      --red:#c0392b;--red-bg:#fdf0ee;--blue:#1a3a6b;--blue-bg:#eef2f8;
+      --purple:#6c3483;--orange:#e67e22;
+      --text:#111;--muted:#555;--faint:#999;--border:#e0e0e0;
+      --bg:#fff;--off:#f7f7f5;--radius:6px;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);}
+
+    nav{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 40px;height:64px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;background:var(--bg);}
+    .nav-logo{font-weight:800;font-size:18px;color:var(--green);text-decoration:none;letter-spacing:-.01em;justify-self:start;}
+    .nav-logo span{color:var(--gold);}
+    .nav-centre{display:flex;gap:2px;justify-content:center;flex-wrap:wrap;}
+    .nav-link{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:500;color:var(--muted);text-decoration:none;padding:5px 9px;border-radius:var(--radius);border:1px solid transparent;transition:all .15s;white-space:nowrap;}
+    .nav-link:hover{color:var(--green);background:var(--green-bg);border-color:#c0d8cf;}
+    .nav-link.active{color:var(--green);background:var(--green-bg);border-color:#c0d8cf;font-weight:600;}
+    .nav-right{display:flex;justify-content:flex-end;}
+    .nav-home{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);text-decoration:none;}
+    .nav-home:hover{color:var(--green);}
+
+    .page{max-width:1200px;margin:0 auto;padding:36px 48px 80px;}
+    .eyebrow{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:6px;}
+    .page-title{font-size:clamp(22px,3vw,36px);font-weight:900;letter-spacing:-.03em;margin-bottom:8px;}
+    .page-sub{font-size:13px;color:var(--muted);line-height:1.6;max-width:660px;margin-bottom:6px;}
+    .book-ref{display:inline-flex;align-items:center;gap:8px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--blue);background:var(--blue-bg);border:1px solid #b0c4de;border-radius:var(--radius);padding:6px 12px;margin-bottom:24px;}
+
+    .run-row{display:flex;gap:10px;align-items:center;margin-bottom:16px;}
+    .run-btn{font-family:'Inter',sans-serif;font-size:13px;font-weight:700;background:var(--green);color:#fff;border:none;padding:10px 22px;border-radius:var(--radius);cursor:pointer;transition:all .15s;}
+    .run-btn:hover{background:#0f2d24;}
+    .run-btn:disabled{background:var(--border);color:var(--faint);cursor:not-allowed;}
+    .run-status{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--faint);}
+    .loading-bar{height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:28px;display:none;}
+    .loading-fill{height:100%;background:var(--orange);animation:load 1.8s ease-in-out infinite;}
+    @keyframes load{0%{width:0;margin-left:0}50%{width:60%;margin-left:20%}100%{width:0;margin-left:100%}}
+
+    .section{margin-bottom:44px;}
+    .sec-hdr{display:flex;align-items:flex-start;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:2px solid var(--border);}
+    .sec-num{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:#fff;padding:4px 10px;border-radius:3px;white-space:nowrap;margin-top:3px;}
+    .sec-title{font-size:18px;font-weight:900;letter-spacing:-.02em;margin-bottom:3px;}
+    .sec-sub{font-size:13px;color:var(--muted);line-height:1.5;}
+
+    .eb{border-radius:var(--radius);padding:16px 20px;margin-bottom:16px;border:1px solid;border-left:4px solid;}
+    .eb-blue{background:var(--blue-bg);border-color:#b0c4de;border-left-color:var(--blue);}
+    .eb-green{background:var(--green-bg);border-color:#c0d8cf;border-left-color:var(--green);}
+    .eb-gold{background:var(--gold-bg);border-color:#e8d08a;border-left-color:var(--gold);}
+    .eb-orange{background:#fef5ec;border-color:#f0c88a;border-left-color:var(--orange);}
+    .eb-red{background:var(--red-bg);border-color:#f0c8c4;border-left-color:var(--red);}
+    .eb-label{font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;margin-bottom:6px;}
+    .eb-blue .eb-label{color:var(--blue);}.eb-green .eb-label{color:var(--green);}
+    .eb-gold .eb-label{color:var(--gold);}.eb-orange .eb-label{color:var(--orange);}
+    .eb-red .eb-label{color:var(--red);}
+    .eb-title{font-size:13px;font-weight:800;margin-bottom:6px;}
+    .eb-text{font-size:13px;color:var(--muted);line-height:1.7;}
+    .eb-formula{font-family:'JetBrains Mono',monospace;font-size:12px;background:rgba(0,0,0,.04);border-radius:3px;padding:8px 12px;margin:8px 0;}
+
+    /* Feature table */
+    .feat-table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px;}
+    .feat-table th{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);padding:8px 14px;text-align:left;border-bottom:2px solid var(--border);}
+    .feat-table td{padding:10px 14px;border-bottom:1px solid var(--off);vertical-align:top;}
+    .feat-table tr:last-child td{border-bottom:none;}
+    .feat-num{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:var(--orange);}
+    .feat-name{font-weight:700;margin-bottom:3px;}
+    .feat-desc{font-size:12px;color:var(--muted);line-height:1.5;}
+    .feat-formula{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--blue);margin-top:3px;}
+
+    .stats-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;}
+    .stat-chip{background:var(--off);border:1px solid var(--border);border-radius:var(--radius);padding:8px 14px;}
+    .sc-label{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-bottom:3px;}
+    .sc-val{font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:700;color:var(--green);}
+    .sc-val.r{color:var(--red);}.sc-val.b{color:var(--blue);}.sc-val.o{color:var(--orange);}.sc-val.g{color:var(--gold);}
+
+    .chart-card{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:14px;}
+    .chart-ttl{font-size:13px;font-weight:800;letter-spacing:-.01em;margin-bottom:3px;}
+    .chart-guide{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-bottom:14px;line-height:1.6;}
+    .charts-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+
+    /* Feature importance */
+    .fi-row{display:flex;align-items:center;gap:12px;margin-bottom:10px;}
+    .fi-rank{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;color:var(--faint);width:20px;text-align:right;}
+    .fi-label{font-size:13px;font-weight:600;width:180px;}
+    .fi-bar-wrap{flex:1;background:var(--off);border-radius:3px;height:18px;overflow:hidden;}
+    .fi-bar{height:100%;border-radius:3px;transition:width .5s;}
+    .fi-val{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--faint);width:70px;}
+
+    /* Holdings */
+    .holdings-card{background:var(--bg);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:14px;}
+    .hc-grid{display:grid;grid-template-columns:1fr 1fr;}
+    .hc-hdr{padding:12px 16px;font-size:12px;font-weight:800;border-bottom:1px solid var(--border);}
+    .hc-long{background:var(--green-bg);color:var(--green);}
+    .hc-short{background:var(--red-bg);color:var(--red);border-left:1px solid var(--border);}
+    .h-col{padding:8px 0;}
+    .h-col:last-child{border-left:1px solid var(--border);}
+    .h-row{display:flex;align-items:center;justify-content:space-between;padding:6px 14px;font-size:12px;border-bottom:1px solid var(--off);}
+    .h-row:last-child{border-bottom:none;}
+    .h-name{font-weight:600;}
+    .h-ret{font-family:'JetBrains Mono',monospace;font-size:11px;}
+    .h-ret.pos{color:var(--green);}.h-ret.neg{color:var(--red);}
+
+    .ai-strip{display:flex;align-items:center;gap:10px;background:var(--off);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;margin-bottom:16px;}
+    .ai-strip-label{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);flex:1;}
+    .ai-mini-btn{font-family:'JetBrains Mono',monospace;font-size:11px;background:var(--orange);color:#fff;border:none;padding:6px 14px;border-radius:999px;cursor:pointer;transition:all .15s;white-space:nowrap;}
+    .ai-mini-btn:hover{background:#c0621a;}
+    .ai-mini-btn:disabled{background:var(--border);color:var(--faint);cursor:not-allowed;}
+    .ai-output{font-size:13px;line-height:1.8;color:var(--text);padding:14px 0 4px;display:none;}
+    .ai-cursor{display:inline-block;width:2px;height:1em;background:var(--orange);margin-left:2px;animation:blink .7s ease-in-out infinite;vertical-align:text-bottom;}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+
+    @media(max-width:960px){
+      nav{padding:0 16px;}.nav-centre{display:none;}
+      .page{padding:20px 16px 60px;}
+      .charts-2{grid-template-columns:1fr;}
+      .hc-grid{grid-template-columns:1fr;}
+      .h-col:last-child,.hc-short{border-left:none;border-top:1px solid var(--border);}
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">Costelloe<span>Labs</span></a>
+  <div class="nav-centre">
+    <a class="nav-link" href="/dashboard">RTR</a>
+    <a class="nav-link" href="/yield-curve">Yield Curve</a>
+    <a class="nav-link" href="/vol-surface">Vol Surface</a>
+    <a class="nav-link" href="/factor-analyzer">Factor</a>
+    <a class="nav-link" href="/correlations">Correlations</a>
+    <a class="nav-link" href="/momentum">Momentum</a>
+    <a class="nav-link" href="/monte-carlo">Monte Carlo</a>
+    <a class="nav-link" href="/vol-targeting">Vol Target</a>
+    <a class="nav-link" href="/time-series">Time Series</a>
+    <a class="nav-link" href="/bayesian-ml">Bayesian</a>
+    <a class="nav-link active" href="/random-forest">RF</a>
+    <a class="nav-link" href="/gans">GANs</a>
+  </div>
+  <div class="nav-right"><a class="nav-home" href="/">← All Apps</a></div>
+</nav>
+
+<div class="page">
+  <div class="eyebrow">// ML-03 — Random Forests</div>
+  <h1 class="page-title">Random Forests — A Long/Short Strategy for Japanese Stocks</h1>
+  <p class="page-sub">Faithful implementation of Jansen's Chapter 11 methodology. Five features, monthly rebalancing, walk-forward validation, long top decile / short bottom decile. Random forest built from scratch — no sklearn.</p>
+  <div class="book-ref">📖 ML for Algorithmic Trading — Stefan Jansen, Chapter 11</div>
+
+  <div class="run-row">
+    <button class="run-btn" id="run-btn" onclick="runModel()">▶ Run Jansen Chapter 11</button>
+    <div class="run-status" id="run-status">20 trees · 5 features · walk-forward · ~45 seconds</div>
+  </div>
+  <div class="loading-bar" id="loading-bar"><div class="loading-fill"></div></div>
+
+  <div id="results" style="display:none">
+
+  <!-- ══════════════════════════════════════ -->
+  <!-- SECTION 1: THE METHODOLOGY            -->
+  <!-- ══════════════════════════════════════ -->
+  <div class="section">
+    <div class="sec-hdr">
+      <span class="sec-num" style="background:var(--blue)">Methodology</span>
+      <div>
+        <div class="sec-title">Jansen's Exact Approach — Chapter 11</div>
+        <div class="sec-sub">Universe · features · model · portfolio construction · walk-forward validation</div>
+      </div>
+    </div>
+
+    <div class="eb eb-blue">
+      <div class="eb-label">// The Jansen framework</div>
+      <div class="eb-title">Predict next-month returns, rank stocks, go long winners and short losers</div>
+      <p class="eb-text">Jansen frames this as a <strong>supervised learning problem</strong>: given a feature vector computed at month-end, predict the stock's return over the following month. The random forest ranks all stocks by predicted return. We go <strong>long the top decile</strong> (predicted best) and <strong>short the bottom decile</strong> (predicted worst), hold for one month, then rebalance.</p>
+      <p class="eb-text" style="margin-top:8px">This is a <em>cross-sectional</em> strategy — we're not predicting whether the market goes up or down, we're predicting which stocks will outperform their peers. The long-short structure is approximately market-neutral: if the whole market falls 5%, both legs fall and largely offset each other.</p>
+    </div>
+
+    <div class="eb eb-gold">
+      <div class="eb-label">// Jansen's 5 features — exactly as specified in Chapter 11</div>
+      <div class="eb-title">Return momentum at three horizons, volatility, and dollar volume</div>
+      <p class="eb-text">Jansen uses lagged returns at 1, 3 and 12 months to capture different momentum horizons. Volatility proxies for risk. Dollar volume is a liquidity filter — illiquid stocks are harder to trade at the prices the backtest assumes.</p>
+    </div>
+
+    <!-- Feature table -->
+    <table class="feat-table">
+      <thead><tr><th>#</th><th>Feature</th><th>Definition &amp; Intuition</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="feat-num">01</td>
+          <td><div class="feat-name">1-Month Return</div><div class="feat-formula">P_t / P_{t-21} − 1</div></td>
+          <td><div class="feat-desc"><strong>Short-term signal.</strong> Captures both momentum (if positive returns predict more positive returns) and mean reversion (if recent winners reverse). The RF learns which direction this signal points in the Japanese market. Jansen includes this specifically to test whether short-term momentum or reversal dominates.</div></td>
+        </tr>
+        <tr>
+          <td class="feat-num">02</td>
+          <td><div class="feat-name">3-Month Return</div><div class="feat-formula">P_t / P_{t-63} − 1</div></td>
+          <td><div class="feat-desc"><strong>Medium-term momentum.</strong> The classic intermediate horizon. 3-6 month momentum is well-documented in the academic literature (Jegadeesh & Titman). Captures fund flows and trend-following behaviour over a quarterly horizon — meaningful for institutional rebalancing cycles.</div></td>
+        </tr>
+        <tr>
+          <td class="feat-num">03</td>
+          <td><div class="feat-name">12-Month Return</div><div class="feat-formula">P_t / P_{t-252} − 1</div></td>
+          <td><div class="feat-desc"><strong>Long-term momentum.</strong> The 12-month (minus last month) momentum factor from Fama-French. Stocks that have risen strongly over the past year tend to keep rising for a few more months. Jansen uses the full 12 months without skipping the last month, then lets the 1-month reversal feature capture the mean-reversion offset.</div></td>
+        </tr>
+        <tr>
+          <td class="feat-num">04</td>
+          <td><div class="feat-name">Return Volatility</div><div class="feat-formula">std(log_ret, 21d) × √252</div></td>
+          <td><div class="feat-desc"><strong>Risk signal.</strong> Annualised 21-day realised volatility. High-volatility stocks have historically earned lower risk-adjusted returns — the "low volatility anomaly" documented by Baker, Bradley and Wurgler (2011). The RF can learn whether the Japanese market rewards or penalises high-vol stocks.</div></td>
+        </tr>
+        <tr>
+          <td class="feat-num">05</td>
+          <td><div class="feat-name">Log Dollar Volume</div><div class="feat-formula">log(mean(volume × price, 21d))</div></td>
+          <td><div class="feat-desc"><strong>Liquidity signal.</strong> Log of 21-day average daily dollar volume. Jansen includes this as both a liquidity filter (illiquid stocks are harder to trade) and a signal — small, illiquid stocks often exhibit different return dynamics than large liquid ones. Taking the log compresses the wide range of volumes across stocks.</div></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="eb eb-green">
+      <div class="eb-label">// Walk-forward validation — Jansen's anti-leakage approach</div>
+      <div class="eb-title">Train only on past data. Never look forward. Roll the window monthly.</div>
+      <p class="eb-text">At each month-end t, the RF trains on feature vectors and forward returns from months [t−24, t−1]. It predicts month t+1 returns using features observed at t. The training window then advances by one month. This is identical to how you'd run the model in live trading — you never use future information.</p>
+      <div class="eb-formula">Month t: train on [t−24 → t−1] → predict t+1 → long top 20%, short bottom 20%</div>
+      <p class="eb-text">Jansen also cross-sectionally normalises features at each month-end — each feature is standardised across all stocks in that cross-section. This prevents any one feature from dominating due to scale differences.</p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════ -->
+  <!-- SECTION 2: RANDOM FOREST              -->
+  <!-- ══════════════════════════════════════ -->
+  <div class="section">
+    <div class="sec-hdr">
+      <span class="sec-num" style="background:var(--orange)">Model</span>
+      <div>
+        <div class="sec-title">Random Forest Regressor — From Scratch</div>
+        <div class="sec-sub" id="model-sub">20 trees · depth 3 · bootstrap bagging · random feature subsets at each split</div>
+      </div>
+    </div>
+
+    <div class="eb eb-orange">
+      <div class="eb-label">// Jansen's model choice</div>
+      <div class="eb-title">Why random forests for cross-sectional equity prediction?</div>
+      <p class="eb-text">Jansen chooses random forests for three reasons. First, <strong>non-linearity</strong>: the relationship between momentum and returns is not linear — there are regimes where momentum works and regimes where it reverses. A linear model misses this. Second, <strong>interaction effects</strong>: a stock with high momentum <em>and</em> low volatility might outperform one with high momentum <em>and</em> high volatility. Decision trees naturally capture these interactions. Third, <strong>robustness</strong>: bagging (bootstrap aggregating) reduces variance without increasing bias — the ensemble is much more stable than a single tree.</p>
+    </div>
+
+    <div class="stats-row" id="strat-stats"></div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude to explain the random forest results and interpret the performance vs benchmark</div>
+      <button class="ai-mini-btn" id="ai-forest-btn" onclick="askClaude('forest')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-forest-out"></div>
+  </div>
+
+  <!-- ══════════════════════════════════════ -->
+  <!-- SECTION 3: FEATURE IMPORTANCE         -->
+  <!-- ══════════════════════════════════════ -->
+  <div class="section">
+    <div class="sec-hdr">
+      <span class="sec-num" style="background:var(--purple)">Features</span>
+      <div>
+        <div class="sec-title">Permutation Feature Importance</div>
+        <div class="sec-sub">Which of Jansen's 5 features actually drives predictions in this market?</div>
+      </div>
+    </div>
+
+    <div class="eb eb-blue">
+      <div class="eb-label">// Jansen on feature importance</div>
+      <div class="eb-title">Permutation importance reveals whether momentum or liquidity dominates</div>
+      <p class="eb-text">Jansen specifically examines feature importance to understand <em>why</em> the model works — not just that it does. In his Nikkei 225 analysis, he finds that <strong>return momentum features dominate</strong>, consistent with the broad academic literature. Volatility and liquidity tend to matter less in isolation but contribute by helping the RF learn regime-specific rules.</p>
+      <p class="eb-text" style="margin-top:8px">Permutation importance works by shuffling one feature's values and measuring how much the model's prediction error increases. Features that are genuinely useful will cause a large error increase when shuffled — because the model depended on them. Features that are near-zero in importance are either redundant or pure noise in this market.</p>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-ttl">Feature Importance — Permutation Method (Jansen Chapter 11)</div>
+      <div class="chart-guide">
+        Ranked by how much MSE increases when the feature is shuffled.
+        <strong>Orange bars = high importance</strong> — the model heavily depends on these.
+        <strong>Grey bars = low importance</strong> — shuffling barely affects predictions.
+        Compare this ranking against Jansen's own results: in the book, momentum features typically dominate.
+      </div>
+      <div id="fi-bars" style="padding:8px 0 4px"></div>
+    </div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude: which features dominate and does it match Jansen's findings?</div>
+      <button class="ai-mini-btn" id="ai-features-btn" onclick="askClaude('features')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-features-out"></div>
+  </div>
+
+  <!-- ══════════════════════════════════════ -->
+  <!-- SECTION 4: STRATEGY PERFORMANCE       -->
+  <!-- ══════════════════════════════════════ -->
+  <div class="section">
+    <div class="sec-hdr">
+      <span class="sec-num" style="background:var(--green)">Strategy</span>
+      <div>
+        <div class="sec-title">Long Top 20% / Short Bottom 20% — Monthly Rebalance</div>
+        <div class="sec-sub">Equity curve, monthly returns, last rebalance holdings</div>
+      </div>
+    </div>
+
+    <div class="eb eb-red">
+      <div class="eb-label">// What Jansen says about long/short construction</div>
+      <div class="eb-title">Long/short captures alpha in both directions — longs and shorts each contribute</div>
+      <p class="eb-text">Jansen constructs his portfolio as equal-weight long (top predicted-return decile) and equal-weight short (bottom decile). The portfolio return is the spread between the two legs. In a market-neutral construction, market beta roughly cancels out — the return is driven by the RF's ability to distinguish winners from losers within the cross-section.</p>
+      <div class="eb-formula">Portfolio return = 0.5 × avg(long leg returns) − 0.5 × avg(short leg returns)</div>
+      <p class="eb-text">Jansen is careful to note that this backtest does <strong>not</strong> account for transaction costs, short borrow costs, or market impact — all of which would reduce live returns. With monthly rebalancing on mid-cap Japanese stocks, these costs would be material.</p>
+    </div>
+
+    <div class="charts-2">
+      <div class="chart-card">
+        <div class="chart-ttl">Equity Curve — Strategy vs EWJ Benchmark</div>
+        <div class="chart-guide">
+          <strong>Green</strong> = long/short RF strategy (indexed to 100) ·
+          <strong>Gold dashed</strong> = EWJ buy &amp; hold benchmark ·
+          Outperformance above the gold line = the RF is adding alpha beyond market exposure.
+          Flat periods = both long and short legs performing similarly (no signal).
+        </div>
+        <canvas id="equity-chart" style="height:260px"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-ttl">Monthly Returns — Strategy vs Benchmark</div>
+        <div class="chart-guide">
+          <strong>Green bars</strong> = positive months ·
+          <strong>Red bars</strong> = negative months ·
+          <strong>Gold line</strong> = benchmark monthly return.
+          Months where strategy is green and benchmark is negative = the long/short structure is working.
+        </div>
+        <canvas id="monthly-chart" style="height:260px"></canvas>
+      </div>
+    </div>
+
+    <!-- Last rebalance holdings -->
+    <div style="margin-bottom:8px;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)">// Most recent rebalance — current holdings</div>
+    <div class="holdings-card">
+      <div class="hc-grid">
+        <div class="hc-hdr hc-long">▲ Long — top predicted return</div>
+        <div class="hc-hdr hc-short">▼ Short — bottom predicted return</div>
+      </div>
+      <div class="hc-grid">
+        <div class="h-col" id="longs-col"></div>
+        <div class="h-col" id="shorts-col"></div>
+      </div>
+    </div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude: is the strategy adding alpha and what would Jansen say about these results?</div>
+      <button class="ai-mini-btn" id="ai-strategy-btn" onclick="askClaude('strategy')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-strategy-out"></div>
+  </div>
+
+  </div><!-- /results -->
+</div>
+
+<script>
+let R = null;
+let charts = {};
+const FI_COLOURS = ['#e67e22','#e67e22','#e67e22','#c8a060','#aaa','#aaa'];
+
+async function runModel() {
+  const btn=document.getElementById('run-btn'), status=document.getElementById('run-status');
+  const bar=document.getElementById('loading-bar');
+  btn.disabled=true; btn.textContent='⏳ Running Jansen Chapter 11...';
+  status.textContent='Fetching Japanese ADR data, computing 5 features, walk-forward backtest — ~45 seconds...';
+  bar.style.display='block';
+  try {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 180000);
+    const res  = await fetch('/api/rf/run', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:'{}', signal:controller.signal});
+    clearTimeout(tid);
+    const json = await res.json();
+    if (json.error) throw new Error(json.error);
+    R = json;
+    renderAll();
+    status.textContent = `Done · ${R.universe_label} · ${R.n_months} backtest months · ${R.run_date}`;
+    btn.disabled=false; btn.textContent='↺ Re-run';
+  } catch(e) {
+    const msg = e.name==='AbortError' ? 'Request timed out — try re-running' : 'Error: '+e.message;
+    status.textContent=msg; status.style.color='var(--red)';
+    btn.disabled=false; btn.textContent='▶ Run Jansen Chapter 11';
+  }
+  bar.style.display='none';
+}
+
+function renderAll() {
+  document.getElementById('results').style.display='block';
+  document.getElementById('model-sub').textContent =
+    `${R.n_trees} trees · depth ${R.max_depth} · ${R.train_window}m training window · `+
+    `long ${R.long_n} / short ${R.short_n} · ${R.n_tickers} tickers`;
+  renderStats();
+  renderFeatureImportance();
+  renderEquity();
+  renderMonthly();
+  renderHoldings();
+}
+
+function renderStats() {
+  const sm=R.strategy_metrics, bm=R.benchmark_metrics||{};
+  document.getElementById('strat-stats').innerHTML=[
+    {l:'Strategy CAGR',   v:sm.cagr+'%',       cls:sm.cagr>0?'':'r'},
+    {l:'Benchmark CAGR',  v:(bm.cagr||0)+'%',  cls:'g'},
+    {l:'Sharpe',          v:sm.sharpe,          cls:sm.sharpe>0.5?'':'o'},
+    {l:'Sortino',         v:sm.sortino,         cls:''},
+    {l:'Max Drawdown',    v:sm.max_drawdown+'%',cls:'r'},
+    {l:'Hit Rate',        v:sm.hit_rate+'%',    cls:sm.hit_rate>55?'':'g'},
+    {l:'Backtest Months', v:sm.n_months,        cls:'b'},
+  ].map(s=>`<div class="stat-chip"><div class="sc-label">${s.l}</div><div class="sc-val ${s.cls||''}">${s.v}</div></div>`).join('');
+}
+
+function renderFeatureImportance() {
+  const fi=R.feature_importance;
+  if(!fi||!fi.length) return;
+  const maxVal=Math.max(...fi.map(f=>Math.abs(f.importance||0)))||1;
+  document.getElementById('fi-bars').innerHTML=fi.map((f,i)=>{
+    const w=Math.max(2,(Math.abs(f.importance||0)/maxVal*100)).toFixed(1);
+    const col=FI_COLOURS[Math.min(i,FI_COLOURS.length-1)];
+    return `<div class="fi-row">
+      <div class="fi-rank">${i+1}</div>
+      <div class="fi-label">${f.label}</div>
+      <div class="fi-bar-wrap"><div class="fi-bar" style="width:${w}%;background:${col}"></div></div>
+      <div class="fi-val">${(f.importance||0).toFixed(4)}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderEquity() {
+  destroyChart('equity');
+  charts['equity']=new Chart(document.getElementById('equity-chart'),{type:'line',
+    data:{labels:R.dates,datasets:[
+      {label:'RF Strategy',data:R.strategy_curve,borderColor:'#1a4a3a',backgroundColor:'rgba(26,74,58,0.07)',borderWidth:2.5,pointRadius:0,fill:true,tension:0.2},
+      {label:'EWJ Benchmark',data:R.benchmark_curve,borderColor:'#b8960c',backgroundColor:'transparent',borderWidth:1.5,borderDash:[4,3],pointRadius:0,fill:false,tension:0.2},
+    ]},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y?.toFixed(1)}`}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+          title:{display:true,text:'Indexed (100 = start)',color:'#999',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+function renderMonthly() {
+  destroyChart('monthly');
+  const mr=R.monthly_returns||[];
+  const strat=mr.map(r=>r.strategy), bench=mr.map(r=>r.benchmark), dates=mr.map(r=>r.date);
+  charts['monthly']=new Chart(document.getElementById('monthly-chart'),{type:'bar',
+    data:{labels:dates,datasets:[
+      {label:'Strategy',data:strat,backgroundColor:strat.map(v=>v>=0?'rgba(26,74,58,0.75)':'rgba(192,57,43,0.75)'),borderWidth:0,borderRadius:2},
+      {label:'Benchmark',data:bench,type:'line',borderColor:'#b8960c',borderWidth:1.5,borderDash:[3,3],pointRadius:0,fill:false},
+    ]},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y?.toFixed(2)}%`}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:12}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},callback:v=>v+'%'}}
+      }
+    }
+  });
+}
+
+function renderHoldings() {
+  const h=R.holdings; if(!h||!h.length) return;
+  const last=h[h.length-1];
+  document.getElementById('longs-col').innerHTML=(last.longs||[]).map(s=>`
+    <div class="h-row">
+      <div><div class="h-name">${s.ticker}</div><div style="font-size:11px;color:var(--faint)">${s.name}</div></div>
+      <div class="h-ret ${s.return>=0?'pos':'neg'}">${s.return>=0?'+':''}${s.return}%</div>
+    </div>`).join('');
+  document.getElementById('shorts-col').innerHTML=(last.shorts||[]).map(s=>`
+    <div class="h-row">
+      <div><div class="h-name">${s.ticker}</div><div style="font-size:11px;color:var(--faint)">${s.name}</div></div>
+      <div class="h-ret ${s.return>=0?'pos':'neg'}">${s.return>=0?'+':''}${s.return}%</div>
+    </div>`).join('');
+}
+
+function destroyChart(id){if(charts[id]){charts[id].destroy();delete charts[id];}}
+
+function askClaude(section) {
+  if(!R) return;
+  const ids={forest:'ai-forest',features:'ai-features',strategy:'ai-strategy'};
+  const id=ids[section];
+  const btn=document.getElementById(id+'-btn'), out=document.getElementById(id+'-out');
+  btn.disabled=true; btn.textContent='Writing...';
+  out.style.display='block'; out.innerHTML='<span class="ai-cursor"></span>';
+  let text='';
+  fetch('/api/rf/explain',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({section,result:R})
+  }).then(res=>{
+    const reader=res.body.getReader(),dec=new TextDecoder();
+    function pump(){reader.read().then(({done,value})=>{
+      if(done) return;
+      dec.decode(value).split('\n').forEach(line=>{
+        if(!line.startsWith('data: ')) return;
+        const chunk=line.slice(6);
+        if(chunk==='[DONE]'){btn.disabled=false;btn.textContent='↺ Ask Again';const c=out.querySelector('.ai-cursor');if(c)c.remove();return;}
+        if(chunk.startsWith('[ERROR]')){out.innerHTML=`<span style="color:var(--red)">${chunk.replace('[ERROR] ','')}</span>`;btn.disabled=false;btn.textContent='Ask Claude →';return;}
+        text+=chunk.replace(/\|\|/g,'\n');
+        out.innerHTML=text.split('\n\n').filter(p=>p.trim()).map(p=>`<p style="margin-bottom:10px">${p.replace(/\n/g,'<br>')}</p>`).join('')+'<span class="ai-cursor"></span>';
+      });
+      pump();
+    });}
+    pump();
+  }).catch(e=>{out.innerHTML=`<span style="color:var(--red)">Error: ${e.message}</span>`;btn.disabled=false;btn.textContent='Ask Claude →';});
+}
+</script>
+</body>
+</html>

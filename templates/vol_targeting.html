@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Vol Targeting — CostelloeLabs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --green:#1a4a3a; --green-bg:#e8f0ed; --gold:#b8960c; --gold-bg:#fdf6e3;
+      --red:#c0392b; --red-bg:#fdf0ee; --blue:#1a3a6b; --purple:#6c3483;
+      --text:#111; --muted:#555; --faint:#999; --border:#e0e0e0;
+      --bg:#fff; --off:#f7f7f5; --radius:6px;
+      --spy:#1a4a3a; --tlt:#b8960c; --gld:#c0392b; --efa:#6c3483;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); }
+
+    .page { max-width:1200px; margin:0 auto; padding:36px 48px 80px; }
+    .eyebrow { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); margin-bottom:6px; }
+    .page-title { font-size:clamp(24px,3vw,38px); font-weight:900; letter-spacing:-.03em; margin-bottom:8px; }
+    .page-sub { font-size:13px; color:var(--muted); line-height:1.6; max-width:580px; margin-bottom:24px; }
+    .slabel { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--faint); margin-bottom:8px; }
+
+    /* Mechanic callout */
+    .mechanic { font-family:'JetBrains Mono',monospace; font-size:13px; background:var(--off); border:1px solid var(--border); border-left:4px solid var(--gold); border-radius:var(--radius); padding:14px 18px; margin-bottom:24px; color:var(--text); line-height:1.8; }
+    .mechanic strong { color:var(--green); }
+
+    /* Run */
+    .run-row { display:flex; gap:10px; align-items:center; margin-bottom:14px; }
+    .run-btn { font-family:'Inter',sans-serif; font-size:13px; font-weight:700; background:var(--green); color:#fff; border:none; padding:11px 24px; border-radius:var(--radius); cursor:pointer; transition:all .15s; }
+    .run-btn:hover { background:#0f2d24; }
+    .run-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+    .run-status { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--faint); }
+    .loading-bar { height:3px; background:var(--border); border-radius:2px; overflow:hidden; margin-bottom:20px; display:none; }
+    .loading-fill { height:100%; background:var(--green); animation:load 1.8s ease-in-out infinite; }
+    @keyframes load { 0%{width:0;margin-left:0} 50%{width:60%;margin-left:20%} 100%{width:0;margin-left:100%} }
+
+    /* Window tabs */
+    .window-tabs { display:flex; gap:0; border:1.5px solid var(--border); border-radius:var(--radius); overflow:hidden; width:fit-content; margin-bottom:20px; }
+    .wtab { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:500; background:var(--bg); border:none; border-right:1px solid var(--border); color:var(--muted); padding:8px 20px; cursor:pointer; transition:all .15s; }
+    .wtab:last-child { border-right:none; }
+    .wtab.active { background:var(--green); color:#fff; }
+
+    /* Current positions strip */
+    .positions-strip { display:grid; grid-template-columns:repeat(4,1fr); gap:1px; background:var(--border); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin-bottom:20px; }
+    .ps-cell { background:var(--bg); padding:14px 16px; position:relative; }
+    .ps-ticker { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:700; color:var(--faint); margin-bottom:3px; }
+    .ps-name   { font-size:12px; font-weight:700; margin-bottom:6px; }
+    .ps-size   { font-size:22px; font-weight:900; letter-spacing:-.02em; margin-bottom:2px; }
+    .ps-vol    { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); }
+    .ps-bar    { height:4px; border-radius:2px; margin-top:8px; transition:width .4s; }
+    .ps-rc     { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-top:4px; }
+
+    /* Charts */
+    .charts-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+    .chart-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:20px; }
+    .chart-card.full { grid-column:1/-1; }
+    .chart-ttl { font-size:13px; font-weight:800; letter-spacing:-.01em; margin-bottom:2px; }
+    .chart-sub { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-bottom:14px; }
+
+    /* Metrics comparison */
+    .metrics-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; overflow:hidden; margin-bottom:14px; }
+    .mc-hdr { padding:12px 16px; border-bottom:1px solid var(--border); background:var(--off); font-size:13px; font-weight:800; }
+    .mc-table { width:100%; border-collapse:collapse; font-family:'JetBrains Mono',monospace; font-size:12px; }
+    .mc-table th { font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); padding:8px 14px; text-align:left; border-bottom:1px solid var(--border); }
+    .mc-table td { padding:8px 14px; border-bottom:1px solid var(--border); }
+    .mc-table tr:last-child td { border-bottom:none; }
+    .mc-table .g { color:var(--green); font-weight:700; }
+    .mc-table .r { color:var(--red); }
+    .mc-table .m { color:var(--muted); }
+
+    /* AI */
+    .ai-section { border:1.5px solid var(--border); border-radius:10px; overflow:hidden; }
+    .ai-hdr { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--border); background:var(--off); flex-wrap:wrap; gap:8px; }
+    .ai-btn { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; background:var(--green); color:#fff; border:none; padding:8px 16px; border-radius:999px; cursor:pointer; transition:all .15s; }
+    .ai-btn:hover { background:#0f2d24; }
+    .ai-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+    .ai-out { padding:20px; font-size:14px; line-height:1.8; min-height:70px; }
+    .ai-placeholder { color:var(--faint); font-style:italic; font-size:13px; }
+    .ai-cursor { display:inline-block; width:2px; height:1em; background:var(--green); margin-left:2px; animation:blink .7s ease-in-out infinite; vertical-align:text-bottom; }
+    .ai-badge { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-top:10px; padding-top:8px; border-top:1px solid var(--border); }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+    @media(max-width:960px){
+   .nav-centre { display:none; }
+      .page { padding:20px 16px 60px; }
+      .charts-grid { grid-template-columns:1fr; }
+      .positions-strip { grid-template-columns:repeat(2,1fr); }
+    }
+    nav {
+      display:grid;
+      grid-template-columns:auto 1fr auto;
+      align-items:center;
+      padding:0 24px;
+      height:56px;
+      border-bottom:1px solid var(--border);
+      position:sticky; top:0; z-index:100; background:var(--bg);
+      gap:12px;
+    }
+    .nav-logo { font-weight:800; font-size:17px; color:var(--green); text-decoration:none; letter-spacing:-.01em; white-space:nowrap; }
+    .nav-logo span { color:var(--gold); }
+    .nav-centre { display:flex; gap:2px; justify-content:center; flex-wrap:wrap; }
+    .nav-link {
+      font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500;
+      color:var(--muted); text-decoration:none; padding:5px 9px;
+      border-radius:var(--radius); border:1px solid transparent; transition:all .15s;
+      white-space:nowrap;
+    }
+    .nav-link:hover { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; }
+    .nav-link.active { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; font-weight:600; }
+    .nav-right { display:flex; justify-content:flex-end; white-space:nowrap; }
+    .nav-home { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); text-decoration:none; transition:color .15s; }
+    .nav-home:hover { color:var(--green); }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">Costelloe<span>Labs</span></a>
+  <div class="nav-centre">
+    <a class="nav-link" href="/dashboard">RTR</a>
+    <a class="nav-link" href="/yield-curve">Yield Curve</a>
+    <a class="nav-link" href="/vol-surface">Vol Surface</a>
+    <a class="nav-link" href="/factor-analyzer">Factor</a>
+    <a class="nav-link" href="/correlations">Correlations</a>
+    <a class="nav-link" href="/momentum">Momentum</a>
+    <a class="nav-link" href="/monte-carlo">Monte Carlo</a>
+    <a class="nav-link active" href="/vol-targeting">Vol Targeting</a>
+  </div>
+  <div class="nav-right">
+    <a class="nav-home" href="/">← All Apps</a>
+  </div>
+</nav>
+
+<div class="page">
+
+  <div class="eyebrow">// 08 — Risk Management</div>
+  <h1 class="page-title">Volatility Targeting Model</h1>
+  <p class="page-sub">Scales position size inversely to realised volatility. Targets a constant 10% annualised risk budget per asset regardless of market conditions — the core mechanic behind risk parity and managed futures strategies.</p>
+
+  <div class="mechanic">
+    <strong>Position Size = Vol Target (10%) / Realised Vol</strong>&nbsp;&nbsp;·&nbsp;&nbsp;
+    Capped at 1.5× &nbsp;·&nbsp; Floored at 0×<br>
+    <span style="color:var(--muted)">High vol market → small position &nbsp;|&nbsp; Low vol market → large position &nbsp;|&nbsp; Crash → cuts exposure automatically</span>
+  </div>
+
+  <div class="run-row">
+    <button class="run-btn" id="run-btn" onclick="runModel()">▶ Run Vol Targeting</button>
+    <div class="run-status" id="run-status">Fetches 5 years of daily data for 4 assets — ~15 seconds</div>
+  </div>
+  <div class="loading-bar" id="loading-bar"><div class="loading-fill"></div></div>
+
+  <div id="results" style="display:none">
+
+    <!-- Window tabs -->
+    <div class="window-tabs">
+      <button class="wtab active" onclick="showWindow('fast',this)">21-Day Window (Fast)</button>
+      <button class="wtab" onclick="showWindow('slow',this)">63-Day Window (Slow)</button>
+    </div>
+
+    <!-- Current positions -->
+    <div class="slabel">// Current Position Sizes</div>
+    <div class="positions-strip" id="positions-strip"></div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-ttl">Equity Curve</div>
+        <div class="chart-sub">Vol target portfolio vs equal-weight buy &amp; hold · indexed to 100</div>
+        <canvas id="equity-chart" style="height:240px"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-ttl">Risk Contribution</div>
+        <div class="chart-sub">% of portfolio vol each asset contributes · target = equal 25%</div>
+        <canvas id="rc-chart" style="height:240px"></canvas>
+      </div>
+    </div>
+
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-ttl">Position Size Over Time</div>
+        <div class="chart-sub">How exposure to each asset scales with volatility · 1.0 = fully invested</div>
+        <div id="asset-btns" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div>
+        <canvas id="size-chart" style="height:220px"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-ttl">Rolling Realised Volatility</div>
+        <div class="chart-sub">Annualised volatility per asset · position size moves inversely to this</div>
+        <canvas id="vol-chart" style="height:220px"></canvas>
+      </div>
+    </div>
+
+    <!-- Performance metrics -->
+    <div class="metrics-card">
+      <div class="mc-hdr" id="metrics-title">Performance — Vol Target vs Buy &amp; Hold</div>
+      <table class="mc-table">
+        <thead><tr><th>Metric</th><th>Vol Target Portfolio</th><th>Equal-Weight B&H</th><th>Difference</th></tr></thead>
+        <tbody id="metrics-body"></tbody>
+      </table>
+    </div>
+
+    <!-- Per-asset metrics -->
+    <div class="metrics-card" style="margin-bottom:14px">
+      <div class="mc-hdr">Per-Asset Performance (Vol-Targeted)</div>
+      <table class="mc-table">
+        <thead><tr><th>Asset</th><th>CAGR</th><th>Vol</th><th>Sharpe</th><th>Max DD</th><th>Current Size</th><th>Risk Contrib</th></tr></thead>
+        <tbody id="asset-metrics-body"></tbody>
+      </table>
+    </div>
+
+    <!-- AI -->
+    <div class="ai-section">
+      <div class="ai-hdr">
+        <div>
+          <div class="eyebrow" style="margin-bottom:2px">// Research Note</div>
+          <div style="font-size:14px;font-weight:800;letter-spacing:-.01em">Vol Targeting Interpretation</div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-top:2px">Explains the mechanic, current positions, fast vs slow window tradeoff, and real-world applications</div>
+        </div>
+        <button class="ai-btn" id="ai-btn" onclick="explainModel()">
+          <span id="ai-btn-text">✦ Explain the model</span>
+        </button>
+      </div>
+      <div class="ai-out" id="ai-out">
+        <span class="ai-placeholder">Run the model then click to get an explanation of what the positions mean and how vol targeting compares to buy &amp; hold.</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+let R = null, activeWindow = 'fast';
+const COLOURS = { SPY:'#1a4a3a', TLT:'#b8960c', GLD:'#c0392b', EFA:'#6c3483' };
+let charts = {};
+let activeAssets = new Set(['SPY','TLT','GLD','EFA']);
+
+async function runModel(force=false) {
+  const btn=document.getElementById('run-btn'), status=document.getElementById('run-status');
+  const bar=document.getElementById('loading-bar');
+  btn.disabled=true; btn.textContent='⏳ Running...';
+  bar.style.display='block';
+  status.textContent='Fetching 5 years of daily data — ~15 seconds...';
+  try {
+    if (!force) {
+      const latest = await fetch('/api/vol-target/latest').then(r=>r.json());
+      if (!latest.error) {
+        R=latest; renderAll();
+        status.textContent=`Loaded from cache · ${R.run_date}`;
+        btn.disabled=false; btn.textContent='↺ Re-run'; bar.style.display='none'; return;
+      }
+    }
+    const res  = await fetch('/api/vol-target/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({force_new:force})});
+    const json = await res.json();
+    if (json.error) throw new Error(json.error);
+    R=json; renderAll();
+    status.textContent=`Done · ${R.run_date} · ${R.params.years}yr backtest`;
+    btn.disabled=false; btn.textContent='↺ Re-run';
+  } catch(e) {
+    status.textContent='Error: '+e.message; status.style.color='var(--red)';
+    btn.disabled=false; btn.textContent='▶ Run Vol Targeting';
+  }
+  bar.style.display='none';
+}
+
+function showWindow(w, btn) {
+  activeWindow=w;
+  document.querySelectorAll('.wtab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderWindow(R[w]);
+}
+
+function renderAll() {
+  document.getElementById('results').style.display='block';
+  renderWindow(R['fast']);
+  document.getElementById('ai-out').innerHTML='<span class="ai-placeholder">Click to generate the explanation.</span>';
+  document.getElementById('ai-btn').disabled=false;
+  document.getElementById('ai-btn-text').textContent='✦ Explain the model';
+}
+
+function renderWindow(w) {
+  if (!w) return;
+  document.getElementById('metrics-title').textContent=`Performance — ${w.window_label} window · Vol Target vs Buy & Hold`;
+  renderPositions(w);
+  renderMetrics(w);
+  renderAssetMetrics(w);
+  drawEquityChart(w);
+  drawRCChart(w);
+  drawSizeChart(w);
+  drawVolChart(w);
+}
+
+function renderPositions(w) {
+  const tickers = R.tickers;
+  document.getElementById('positions-strip').innerHTML = tickers.map(t => {
+    const c = w.current[t] || {};
+    const sizePct = c.size_pct || 0;
+    const barW = Math.min(100, sizePct / 1.5 * 100);
+    const sizeClass = sizePct > 100 ? 'style="color:var(--green)"' : sizePct < 50 ? 'style="color:var(--red)"' : '';
+    return `<div class="ps-cell">
+      <div class="ps-ticker">${t}</div>
+      <div class="ps-name">${c.name||t}</div>
+      <div class="ps-size" ${sizeClass}>${sizePct.toFixed(0)}%</div>
+      <div class="ps-vol">Realised vol: ${(c.current_vol||0).toFixed(1)}%/yr</div>
+      <div class="ps-bar" style="width:${barW}%;background:${COLOURS[t]||'#999'}"></div>
+      <div class="ps-rc">Risk contrib: ${(c.risk_contrib||0).toFixed(1)}%</div>
+    </div>`;
+  }).join('');
+}
+
+function renderMetrics(w) {
+  const p=w.portfolio, b=w.buyhold;
+  const rows=[
+    ['CAGR', p.ann_return+'%', b.ann_return+'%', p.ann_return-b.ann_return],
+    ['Annual Vol', p.ann_vol+'%', b.ann_vol+'%', -(p.ann_vol-b.ann_vol)],
+    ['Sharpe', p.sharpe, b.sharpe, p.sharpe-b.sharpe],
+    ['Sortino', p.sortino, b.sortino, p.sortino-b.sortino],
+    ['Max Drawdown', p.max_drawdown+'%', b.max_drawdown+'%', -(p.max_drawdown-b.max_drawdown)],
+    ['Calmar', p.calmar, b.calmar, p.calmar-b.calmar],
+    ['Total Return', p.total_return+'%', b.total_return+'%', p.total_return-b.total_return],
+    ['Hit Rate', p.hit_rate+'%', b.hit_rate+'%', p.hit_rate-b.hit_rate],
+  ];
+  document.getElementById('metrics-body').innerHTML = rows.map(([label,pv,bv,diff])=>`<tr>
+    <td>${label}</td>
+    <td class="${diff>0?'g':diff<0?'r':'m'}">${pv}</td>
+    <td class="m">${bv}</td>
+    <td class="${diff>0?'g':diff<0?'r':'m'}">${diff!==null?(diff>0?'+':'')+diff.toFixed(2):''}</td>
+  </tr>`).join('');
+}
+
+function renderAssetMetrics(w) {
+  document.getElementById('asset-metrics-body').innerHTML = R.tickers.map(t=>{
+    const m=w.per_asset[t]||{}, c=w.current[t]||{};
+    return `<tr>
+      <td style="font-weight:700;color:${COLOURS[t]||'#999'}">${t} — ${c.name||t}</td>
+      <td class="${(m.ann_return||0)>0?'g':'r'}">${(m.ann_return||0)>0?'+':''}${m.ann_return||0}%</td>
+      <td>${m.ann_vol||0}%</td>
+      <td class="${(m.sharpe||0)>0.5?'g':'m'}">${m.sharpe||0}</td>
+      <td class="r">${m.max_drawdown||0}%</td>
+      <td style="font-weight:700;color:${COLOURS[t]||'#999'}">${c.size_pct||0}%</td>
+      <td>${c.risk_contrib||0}%</td>
+    </tr>`;
+  }).join('');
+}
+
+function destroyChart(id) { if(charts[id]){charts[id].destroy();delete charts[id];} }
+
+function drawEquityChart(w) {
+  destroyChart('equity');
+  const ec=w.equity_curve;
+  charts['equity']=new Chart(document.getElementById('equity-chart'),{type:'line',
+    data:{labels:ec.dates,datasets:[
+      {label:'Vol Target',data:ec.portfolio,borderColor:'#1a4a3a',backgroundColor:'rgba(26,74,58,0.07)',borderWidth:2.5,pointRadius:0,fill:true,tension:0.2},
+      {label:'Buy & Hold',data:ec.buyhold,borderColor:'#b8960c',backgroundColor:'transparent',borderWidth:1.5,pointRadius:0,fill:false,tension:0.2,borderDash:[4,3]},
+    ]},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,
+          titleFont:{family:'JetBrains Mono',size:10},bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y.toFixed(1)}`}}},
+      scales:{x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}}}}}
+  });
+}
+
+function drawRCChart(w) {
+  destroyChart('rc');
+  const rc=w.risk_contrib, tickers=R.tickers;
+  const target=100/tickers.length;
+  charts['rc']=new Chart(document.getElementById('rc-chart'),{type:'bar',
+    data:{labels:tickers.map(t=>`${t} — ${R.names[t]||t}`),datasets:[
+      {label:'Actual',data:tickers.map(t=>rc[t]||0),backgroundColor:tickers.map(t=>(COLOURS[t]||'#999')+'cc'),borderColor:tickers.map(t=>COLOURS[t]||'#999'),borderWidth:2,borderRadius:4},
+      {label:'Target (equal)',data:tickers.map(()=>target),backgroundColor:'transparent',borderColor:'#ccc',borderWidth:1.5,type:'line',pointRadius:0,borderDash:[4,3]},
+    ]},
+    options:{responsive:true,
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,
+          bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y.toFixed(1)}%`}}},
+      scales:{x:{grid:{display:false},ticks:{color:'#555',font:{family:'Inter',size:12,weight:'600'}}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},callback:v=>v.toFixed(0)+'%'},
+           title:{display:true,text:'Risk Contribution %',color:'#999',font:{family:'JetBrains Mono',size:10}}}}}
+  });
+}
+
+function drawSizeChart(w) {
+  destroyChart('size');
+  // Asset toggle buttons
+  const btnEl=document.getElementById('asset-btns');
+  btnEl.innerHTML=R.tickers.map(t=>`
+    <button onclick="toggleAsset('${t}',this,'size')"
+      style="font-family:'JetBrains Mono',monospace;font-size:10px;padding:4px 9px;border-radius:var(--radius);cursor:pointer;border:1.5px solid ${COLOURS[t]||'#999'};background:${activeAssets.has(t)?COLOURS[t]||'#999':'#fff'};color:${activeAssets.has(t)?'#fff':COLOURS[t]||'#999'};transition:all .15s"
+      id="sbtn-${t}">${t}</button>`).join('');
+
+  const datasets=R.tickers.filter(t=>activeAssets.has(t)).map(t=>{
+    const ss=w.size_series[t]||{dates:[],values:[]};
+    return {label:t,data:ss.values,borderColor:COLOURS[t]||'#999',backgroundColor:'transparent',borderWidth:2,pointRadius:0,fill:false,tension:0.3};
+  });
+
+  // Use dates from first available ticker
+  const firstTicker=R.tickers.find(t=>activeAssets.has(t)&&w.size_series[t]);
+  const labels=firstTicker?w.size_series[firstTicker].dates:[];
+
+  charts['size']=new Chart(document.getElementById('size-chart'),{type:'line',
+    data:{labels,datasets},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,
+          titleFont:{family:'JetBrains Mono',size:10},bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: ${(c.parsed.y*100).toFixed(1)}%`}}},
+      scales:{x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},callback:v=>(v*100).toFixed(0)+'%'},
+           title:{display:true,text:'Position Size',color:'#999',font:{family:'JetBrains Mono',size:10}}}}}
+  });
+}
+
+function drawVolChart(w) {
+  destroyChart('vol');
+  const datasets=R.tickers.map(t=>{
+    const vs=w.vol_series[t]||{dates:[],values:[]};
+    return {label:`${t} (${R.names[t]||t})`,data:vs.values,borderColor:COLOURS[t]||'#999',backgroundColor:'transparent',borderWidth:2,pointRadius:0,fill:false,tension:0.3};
+  });
+  const firstTicker=R.tickers[0];
+  const labels=w.vol_series[firstTicker]?.dates||[];
+
+  charts['vol']=new Chart(document.getElementById('vol-chart'),{type:'line',
+    data:{labels,datasets},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,
+          titleFont:{family:'JetBrains Mono',size:10},bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y.toFixed(1)}%`}}},
+      scales:{x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},callback:v=>v.toFixed(0)+'%'},
+           title:{display:true,text:'Realised Vol (ann.)',color:'#999',font:{family:'JetBrains Mono',size:10}}}}}
+  });
+}
+
+function toggleAsset(t, btn, chartType) {
+  if(activeAssets.has(t)) activeAssets.delete(t);
+  else activeAssets.add(t);
+  const col=COLOURS[t]||'#999', active=activeAssets.has(t);
+  btn.style.background=active?col:'#fff'; btn.style.color=active?'#fff':col;
+  drawSizeChart(R[activeWindow]);
+}
+
+function explainModel() {
+  if (!R) return;
+  const btn=document.getElementById('ai-btn'), out=document.getElementById('ai-out');
+  btn.disabled=true; document.getElementById('ai-btn-text').textContent='Writing...';
+  out.innerHTML='<span class="ai-cursor"></span>';
+  let text='', cachedAt='', cachedModel='';
+  fetch('/api/vol-target/explain',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({run_date:R.run_date, result:R})
+  }).then(res=>{
+    const reader=res.body.getReader(), dec=new TextDecoder();
+    function pump(){reader.read().then(({done,value})=>{
+      if(done) return;
+      dec.decode(value).split('\n').forEach(line=>{
+        if(!line.startsWith('data: ')) return;
+        const chunk=line.slice(6);
+        if(chunk==='[DONE]'){
+          btn.disabled=false; document.getElementById('ai-btn-text').textContent='↺ Regenerate';
+          const cur=out.querySelector('.ai-cursor'); if(cur) cur.remove();
+          let badge=`<div class="ai-badge">✦ ${cachedModel||'claude-sonnet-4-6'}`;
+          if(cachedAt) badge+=` · Cache`;
+          out.innerHTML+=badge+'</div>'; return;
+        }
+        if(chunk.startsWith('[CACHED]')){const p=chunk.split('|');cachedAt=p[1]||'';cachedModel=p[2]||'';return;}
+        if(chunk.startsWith('[ERROR]')){out.innerHTML=`<span style="color:var(--red)">${chunk.replace('[ERROR] ','')}</span>`;btn.disabled=false;document.getElementById('ai-btn-text').textContent='✦ Try again';return;}
+        text+=chunk.replace(/\|\|/g,'\n');
+        out.innerHTML=text.split('\n\n').filter(p=>p.trim()).map(p=>`<p style="margin-bottom:14px">${p.replace(/\n/g,'<br>')}</p>`).join('')+'<span class="ai-cursor"></span>';
+      });
+      pump();
+    });}
+    pump();
+  }).catch(e=>{out.innerHTML=`<span style="color:var(--red)">Error: ${e.message}</span>`;btn.disabled=false;document.getElementById('ai-btn-text').textContent='✦ Try again';});
+}
+
+runModel();
+</script>
+</body>
+</html>

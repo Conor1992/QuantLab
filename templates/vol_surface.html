@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Vol Surface — CostelloeLabs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --green:#1a4a3a; --green-bg:#e8f0ed; --gold:#b8960c; --gold-bg:#fdf6e3;
+      --red:#c0392b; --red-bg:#fdf0ee; --text:#111; --muted:#555; --faint:#999;
+      --border:#e0e0e0; --bg:#fff; --off:#f7f7f5; --radius:6px;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); }
+
+    /* ── Nav ── */
+
+    .page { max-width:1200px; margin:0 auto; padding:36px 48px 80px; }
+    .eyebrow { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); margin-bottom:6px; }
+    .page-title { font-size:clamp(24px,3vw,38px); font-weight:900; letter-spacing:-.03em; margin-bottom:8px; }
+    .page-sub { font-size:13px; color:var(--muted); line-height:1.6; max-width:560px; margin-bottom:28px; }
+    .slabel { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--faint); margin-bottom:8px; }
+
+    /* ── Ticker selector ── */
+    .ticker-row { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+    .ticker-btn { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; background:var(--bg); border:1.5px solid var(--border); color:var(--muted); padding:7px 14px; border-radius:var(--radius); cursor:pointer; transition:all .15s; line-height:1.4; }
+    .ticker-btn:hover { border-color:var(--green); color:var(--green); }
+    .ticker-btn.active { background:var(--green); border-color:var(--green); color:#fff; }
+    .ticker-btn .tb-name { font-size:12px; font-weight:700; display:block; }
+    .ticker-btn .tb-price { font-size:10px; opacity:.7; display:block; }
+
+    /* ── Call/Put toggle ── */
+    .type-row { display:flex; gap:0; border:1.5px solid var(--border); border-radius:var(--radius); overflow:hidden; width:fit-content; margin-bottom:20px; }
+    .type-btn { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; background:var(--bg); border:none; border-right:1px solid var(--border); color:var(--muted); padding:7px 18px; cursor:pointer; transition:all .15s; }
+    .type-btn:last-child { border-right:none; }
+    .type-btn.active { background:var(--green); color:#fff; }
+
+    /* ── Stats strip — compact ── */
+    .stats { display:grid; grid-template-columns:repeat(5,1fr); gap:1px; background:var(--border); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin-bottom:20px; }
+    .stat { background:var(--bg); padding:12px 14px; }
+    .stat-lbl { font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:.12em; text-transform:uppercase; color:var(--faint); margin-bottom:3px; }
+    .stat-val { font-size:16px; font-weight:800; letter-spacing:-.02em; color:var(--green); line-height:1.2; }
+    .stat-val.red { color:var(--red); }
+    .stat-val.gold { color:var(--gold); }
+    .stat-sub { font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--faint); margin-top:2px; }
+    .stat-delta { font-family:'JetBrains Mono',monospace; font-size:10px; margin-top:3px; }
+    .stat-delta.up { color:var(--green); }
+    .stat-delta.dn { color:var(--red); }
+
+    /* ── Charts grid ── */
+    .charts-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+    .chart-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:20px; position:relative; }
+    .chart-card.full { grid-column:1/-1; }
+    .chart-ttl { font-size:13px; font-weight:800; letter-spacing:-.01em; margin-bottom:2px; }
+    .chart-sub { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-bottom:14px; }
+    .chart-overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--faint); border-radius:10px; background:var(--bg); z-index:2; }
+
+    /* ── Expiry tabs ── */
+    .expiry-tabs { display:flex; gap:5px; flex-wrap:wrap; margin-bottom:10px; }
+    .exp-tab { font-family:'JetBrains Mono',monospace; font-size:10px; background:var(--off); border:1px solid var(--border); color:var(--muted); padding:4px 9px; border-radius:var(--radius); cursor:pointer; transition:all .15s; }
+    .exp-tab:hover { border-color:var(--green); color:var(--green); }
+    .exp-tab.active { background:var(--green); border-color:var(--green); color:#fff; }
+
+    /* ── Heatmap ── */
+    .surface-wrap { overflow-x:auto; }
+    .surface-grid { display:flex; flex-direction:column; gap:2px; margin-top:6px; min-width:600px; }
+    .surface-row { display:flex; gap:2px; align-items:center; }
+    .surface-lbl { font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--faint); width:28px; text-align:right; flex-shrink:0; }
+    .surface-cell { height:24px; flex:1; border-radius:2px; display:flex; align-items:center; justify-content:center; font-family:'JetBrains Mono',monospace; font-size:9px; font-weight:600; cursor:default; min-width:36px; }
+    .surface-axis { display:flex; gap:2px; margin-left:32px; margin-top:3px; min-width:600px; }
+    .surface-axis-lbl { flex:1; font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--faint); text-align:center; min-width:36px; }
+
+    /* ── Historical comparison ── */
+    .compare-section { background:var(--off); border:1px solid var(--border); border-radius:10px; padding:18px 20px; margin-bottom:14px; }
+    .compare-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:10px; }
+    .compare-dates { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .period-btn { font-family:'JetBrains Mono',monospace; font-size:10px; background:var(--bg); border:1px solid var(--border); color:var(--muted); padding:5px 10px; border-radius:var(--radius); cursor:pointer; transition:all .15s; }
+    .period-btn:hover { border-color:var(--green); color:var(--green); }
+    .period-btn.active { background:var(--green); border-color:var(--green); color:#fff; }
+
+    /* ── Comparison metrics table ── */
+    .cmp-table { width:100%; border-collapse:collapse; font-family:'JetBrains Mono',monospace; font-size:11px; }
+    .cmp-table th { font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); padding:6px 10px; text-align:left; border-bottom:1px solid var(--border); background:var(--bg); }
+    .cmp-table td { padding:7px 10px; border-bottom:1px solid var(--border); color:var(--text); }
+    .cmp-table tr:last-child td { border-bottom:none; }
+    .cmp-table td.up { color:var(--green); font-weight:600; }
+    .cmp-table td.dn { color:var(--red); font-weight:600; }
+    .cmp-table td.neu { color:var(--muted); }
+
+    /* ── Cleaning log ── */
+    .clean-log { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted); padding:10px 14px; background:var(--off); border:1px solid var(--border); border-radius:var(--radius); margin-bottom:14px; line-height:1.7; }
+    .ok { color:var(--green); } .bad { color:var(--red); } .warn { color:var(--gold); }
+
+    /* ── AI sections ── */
+    .ai-section { border:1.5px solid var(--border); border-radius:10px; overflow:hidden; margin-bottom:14px; }
+    .ai-hdr { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--border); background:var(--off); flex-wrap:wrap; gap:8px; }
+    .ai-btn { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; background:var(--green); color:#fff; border:none; padding:8px 16px; border-radius:999px; cursor:pointer; transition:all .15s; white-space:nowrap; }
+    .ai-btn:hover { background:#0f2d24; }
+    .ai-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+    .ai-btn.gold-btn { background:var(--gold); }
+    .ai-btn.gold-btn:hover { background:#9a7d0a; }
+    .ai-out { padding:20px; font-size:14px; line-height:1.8; color:var(--text); min-height:70px; }
+    .ai-placeholder { color:var(--faint); font-style:italic; font-size:13px; }
+    .ai-cursor { display:inline-block; width:2px; height:1em; background:var(--green); margin-left:2px; animation:blink .7s ease-in-out infinite; vertical-align:text-bottom; }
+    .ai-badge { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-top:10px; padding-top:8px; border-top:1px solid var(--border); }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+
+    @media(max-width:960px){
+          .page { padding:20px 16px 60px; }
+      .charts-grid { grid-template-columns:1fr; }
+      .stats { grid-template-columns:repeat(3,1fr); }
+    }
+
+    nav {
+      display:grid;
+      grid-template-columns:auto 1fr auto;
+      align-items:center;
+      padding:0 24px;
+      height:56px;
+      border-bottom:1px solid var(--border);
+      position:sticky; top:0; z-index:100; background:var(--bg);
+      gap:12px;
+    }
+    .nav-logo { font-weight:800; font-size:17px; color:var(--green); text-decoration:none; letter-spacing:-.01em; white-space:nowrap; }
+    .nav-logo span { color:var(--gold); }
+    .nav-centre { display:flex; gap:2px; justify-content:center; flex-wrap:wrap; }
+    .nav-link {
+      font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500;
+      color:var(--muted); text-decoration:none; padding:5px 9px;
+      border-radius:var(--radius); border:1px solid transparent; transition:all .15s;
+      white-space:nowrap;
+    }
+    .nav-link:hover { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; }
+    .nav-link.active { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; font-weight:600; }
+    .nav-right { display:flex; justify-content:flex-end; white-space:nowrap; }
+    .nav-home { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); text-decoration:none; transition:color .15s; }
+    .nav-home:hover { color:var(--green); }
+  </style>
+</head>
+<body>
+
+<!-- ── Nav ── -->
+<nav>
+  <a class="nav-logo" href="/">Costelloe<span>Labs</span></a>
+  <div class="nav-centre">
+    <a class="nav-link" href="/dashboard">RTR</a>
+    <a class="nav-link" href="/yield-curve">Yield Curve</a>
+    <a class="nav-link active" href="/vol-surface">Vol Surface</a>
+    <a class="nav-link" href="/factor-analyzer">Factor</a>
+    <a class="nav-link" href="/correlations">Correlations</a>
+    <a class="nav-link" href="/momentum">Momentum</a>
+    <a class="nav-link" href="/monte-carlo">Monte Carlo</a>
+    <a class="nav-link" href="/vol-targeting">Vol Targeting</a>
+  </div>
+  <div class="nav-right">
+    <a class="nav-home" href="/">← All Apps</a>
+  </div>
+</nav>
+
+<div class="page">
+
+  <div class="eyebrow">// 03 — Derivatives</div>
+  <h1 class="page-title">Option Surface Cleaner &amp; Interpolator</h1>
+  <p class="page-sub">Energy option chains cleaned, IV-calculated and interpolated. Compare surfaces across time periods. Claude explains the vol regime, skew and term structure.</p>
+
+  <!-- Ticker -->
+  <div class="slabel">// Instrument</div>
+  <div class="ticker-row" id="ticker-row">
+    <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--faint)">Loading...</div>
+  </div>
+
+  <!-- Call / Put -->
+  <div class="type-row">
+    <button class="type-btn active" onclick="setType('call',this)">Calls</button>
+    <button class="type-btn" onclick="setType('put',this)">Puts</button>
+  </div>
+
+  <!-- Stats — compact -->
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-lbl">Spot</div>
+      <div class="stat-val" id="s-spot">—</div>
+      <div class="stat-sub">underlying price</div>
+    </div>
+    <div class="stat">
+      <div class="stat-lbl">ATM IV</div>
+      <div class="stat-val" id="s-atmiv">—</div>
+      <div class="stat-delta" id="s-atmiv-delta"></div>
+    </div>
+    <div class="stat">
+      <div class="stat-lbl">Avg IV</div>
+      <div class="stat-val" id="s-avgiv">—</div>
+      <div class="stat-sub">across surface</div>
+    </div>
+    <div class="stat">
+      <div class="stat-lbl">25Δ Skew</div>
+      <div class="stat-val" id="s-skew">—</div>
+      <div class="stat-delta" id="s-skew-delta"></div>
+    </div>
+    <div class="stat">
+      <div class="stat-lbl">Contracts</div>
+      <div class="stat-val" id="s-contracts">—</div>
+      <div class="stat-sub" id="s-clean-sub">— clean</div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-grid">
+
+    <!-- Vol smile -->
+    <div class="chart-card">
+      <div class="chart-ttl">Vol Smile</div>
+      <div class="chart-sub">IV vs moneyness (K/S) · hover for values</div>
+      <div class="expiry-tabs" id="expiry-tabs"></div>
+      <div class="chart-overlay" id="smile-overlay">Select a ticker above</div>
+      <canvas id="smile-chart" style="display:none;height:240px"></canvas>
+    </div>
+
+    <!-- Term structure -->
+    <div class="chart-card">
+      <div class="chart-ttl">Vol Term Structure</div>
+      <div class="chart-sub">ATM IV by days to expiry · skew on right axis</div>
+      <div class="chart-overlay" id="term-overlay">Select a ticker above</div>
+      <canvas id="term-chart" style="display:none;height:240px"></canvas>
+    </div>
+
+    <!-- Heatmap -->
+    <div class="chart-card full">
+      <div class="chart-ttl">Implied Vol Surface — Heatmap</div>
+      <div class="chart-sub">Moneyness (columns) × Expiry (rows) · darker = higher IV · hover for exact value</div>
+      <div class="chart-overlay" id="surface-overlay">Select a ticker above</div>
+      <div id="surface-container" style="display:none">
+        <div class="surface-wrap">
+          <div class="surface-grid" id="surface-grid"></div>
+          <div class="surface-axis" id="surface-axis"></div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:10px;align-items:center">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--faint)">Low IV</span>
+          <div style="flex:1;height:6px;border-radius:3px;background:linear-gradient(to right,#e8f0ed,#1a4a3a)"></div>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--faint)">High IV</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Cleaning log -->
+  <div class="clean-log" id="clean-log" style="display:none"></div>
+
+  <!-- ── AI: Surface Analysis ── -->
+  <div class="ai-section">
+    <div class="ai-hdr">
+      <div>
+        <div class="eyebrow" style="margin-bottom:2px">// AI Analysis — Current Surface</div>
+        <div style="font-size:14px;font-weight:800;letter-spacing:-.01em">Vol Surface Interpretation</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-top:2px">Explains vol level, skew direction, term structure and market positioning</div>
+      </div>
+      <button class="ai-btn" id="ai-btn-surface" onclick="explainSurface()">
+        <span id="ai-btn-surface-text">✦ Explain this surface</span>
+      </button>
+    </div>
+    <div class="ai-out" id="ai-out-surface">
+      <span class="ai-placeholder">Load a ticker then click to get a derivatives strategist interpretation of the vol surface.</span>
+    </div>
+  </div>
+
+  <!-- ── Historical Comparison ── -->
+  <div class="compare-section" id="compare-section" style="display:none">
+    <div class="compare-header">
+      <div>
+        <div class="slabel" style="margin-bottom:4px">// Historical comparison</div>
+        <div style="font-size:14px;font-weight:800;letter-spacing:-.01em">Vol Surface Over Time</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-top:2px" id="compare-subtitle">Select a period to compare</div>
+      </div>
+      <div class="compare-dates" id="period-btns"></div>
+    </div>
+    <div id="compare-table-wrap" style="display:none">
+      <table class="cmp-table" id="compare-table">
+        <thead>
+          <tr>
+            <th>Metric</th>
+            <th id="cth-then">—</th>
+            <th id="cth-now">—</th>
+            <th>Change</th>
+            <th>Signal</th>
+          </tr>
+        </thead>
+        <tbody id="compare-tbody"></tbody>
+      </table>
+    </div>
+    <div style="margin-top:12px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--faint)" id="compare-status">Select a period above to load historical data</div>
+  </div>
+
+  <!-- ── AI: Comparison Analysis ── -->
+  <div class="ai-section" id="ai-compare-section" style="display:none">
+    <div class="ai-hdr">
+      <div>
+        <div class="eyebrow" style="margin-bottom:2px;color:var(--gold)">// AI Analysis — Historical Comparison</div>
+        <div style="font-size:14px;font-weight:800;letter-spacing:-.01em">Vol Regime Shift Analysis</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-top:2px" id="ai-compare-subtitle">How the surface has changed and what it means</div>
+      </div>
+      <button class="ai-btn gold-btn" id="ai-btn-compare" onclick="explainComparison()">
+        <span id="ai-btn-compare-text">✦ Explain the shift</span>
+      </button>
+    </div>
+    <div class="ai-out" id="ai-out-compare">
+      <span class="ai-placeholder">Load a historical comparison period, then click to get an analysis of how the vol surface has evolved.</span>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<script>
+const S = {
+  activeTicker:null, activeType:'call', tickers:[],
+  surface:null, compareSurface:null, activePeriod:null,
+  activeExpiry:0, smileChart:null, termChart:null,
+};
+
+// ── Colour helper ─────────────────────────────────────────────────────────
+function ivColour(iv,mn,mx){
+  const t=Math.max(0,Math.min(1,(iv-mn)/(mx-mn||1)));
+  return {
+    bg:`rgb(${Math.round(232+(26-232)*t)},${Math.round(240+(74-240)*t)},${Math.round(237+(58-237)*t)})`,
+    text: t>0.5?'#fff':'#1a4a3a'
+  };
+}
+
+// ── Spline interpolation ──────────────────────────────────────────────────
+function splineInterp(pts, n=60){
+  if(pts.length<2) return pts;
+  const s=[...pts].sort((a,b)=>a.x-b.x);
+  const xs=s.map(p=>p.x), ys=s.map(p=>p.y);
+  const res=[];
+  const step=(xs[xs.length-1]-xs[0])/(n-1);
+  for(let i=0;i<n;i++){
+    const x=xs[0]+i*step;
+    let y=null;
+    for(let j=0;j<xs.length-1;j++){
+      if(x>=xs[j]&&x<=xs[j+1]){
+        const t=(x-xs[j])/(xs[j+1]-xs[j]);
+        y=ys[j]*(1-t)+ys[j+1]*t; break;
+      }
+    }
+    if(y!==null) res.push({x:+x.toFixed(4),y:+y.toFixed(3)});
+  }
+  return res;
+}
+
+// ── Compute surface stats ─────────────────────────────────────────────────
+function surfaceStats(expiries){
+  let atmIv=null, skew=null, allIvs=[];
+  expiries.forEach(e=>{
+    const clean=e.contracts.filter(c=>c.clean);
+    if(!clean.length) return;
+    clean.forEach(c=>allIvs.push(c.iv_pct));
+    const atm=clean.reduce((b,c)=>Math.abs(c.moneyness-1)<Math.abs(b.moneyness-1)?c:b);
+    if(atmIv===null) atmIv=atm.iv_pct;
+    const otmP=clean.filter(c=>c.moneyness<0.95&&c.moneyness>0.82);
+    const otmC=clean.filter(c=>c.moneyness>1.05&&c.moneyness<1.18);
+    if(otmP.length&&otmC.length&&skew===null){
+      const pIv=otmP.reduce((s,c)=>s+c.iv_pct,0)/otmP.length;
+      const cIv=otmC.reduce((s,c)=>s+c.iv_pct,0)/otmC.length;
+      skew=+(pIv-cIv).toFixed(2);
+    }
+  });
+  const avgIv=allIvs.length?+(allIvs.reduce((a,b)=>a+b,0)/allIvs.length).toFixed(2):null;
+  return {atmIv:atmIv?+atmIv.toFixed(2):null, skew, avgIv};
+}
+
+// ── Load tickers ──────────────────────────────────────────────────────────
+async function loadTickers(){
+  try{
+    const json=await fetch('/api/vol/tickers').then(r=>r.json());
+    S.tickers=json;
+    const row=document.getElementById('ticker-row');
+    if(!json.length){
+      row.innerHTML=`<div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--red)">No data. Run: python fetch_options.py</div>`;
+      return;
+    }
+    const seen={},unique=[];
+    json.forEach(t=>{ if(!seen[t.ticker]){seen[t.ticker]=true;unique.push(t);} });
+    row.innerHTML=unique.map(t=>`
+      <button class="ticker-btn" onclick="selectTicker('${t.ticker}')" id="tb-${t.ticker}">
+        <span class="tb-name">${t.ticker}</span>
+        <span class="tb-price">$${(+t.spot_price).toFixed(2)}</span>
+      </button>`).join('');
+    if(unique.length) selectTicker(unique[0].ticker);
+  }catch(e){
+    document.getElementById('ticker-row').innerHTML=
+      `<div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--red)">Error: ${e.message}</div>`;
+  }
+}
+
+async function selectTicker(ticker){
+  S.activeTicker=ticker;
+  document.querySelectorAll('.ticker-btn').forEach(b=>b.classList.remove('active'));
+  const btn=document.getElementById('tb-'+ticker); if(btn) btn.classList.add('active');
+  await loadSurface();
+  buildPeriodButtons();
+  document.getElementById('compare-section').style.display='block';
+}
+
+function setType(type,btn){
+  S.activeType=type;
+  document.querySelectorAll('.type-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if(S.activeTicker) loadSurface();
+}
+
+// ── Load surface ──────────────────────────────────────────────────────────
+async function loadSurface(){
+  if(!S.activeTicker) return;
+  ['smile','term','surface'].forEach(id=>{
+    document.getElementById(id+'-overlay').style.display='flex';
+    document.getElementById(id+'-overlay').textContent='Loading...';
+    document.getElementById(id+'-overlay').style.color='var(--faint)';
+  });
+  document.getElementById('smile-chart').style.display='none';
+  document.getElementById('term-chart').style.display='none';
+  document.getElementById('surface-container').style.display='none';
+
+  try{
+    const json=await fetch(`/api/vol/surface?ticker=${S.activeTicker}&type=${S.activeType}`).then(r=>r.json());
+    if(json.error){
+      ['smile','term','surface'].forEach(id=>document.getElementById(id+'-overlay').textContent=json.error);
+      return;
+    }
+    S.surface=json;
+
+    // Stats
+    const st=surfaceStats(json.expiries);
+    document.getElementById('s-spot').textContent    = '$'+(+json.spot).toFixed(2);
+    document.getElementById('s-atmiv').textContent   = st.atmIv?st.atmIv.toFixed(1)+'%':'—';
+    document.getElementById('s-avgiv').textContent   = json.avg_iv?json.avg_iv.toFixed(1)+'%':'—';
+    const skewEl=document.getElementById('s-skew');
+    skewEl.textContent=st.skew!==null?st.skew.toFixed(1)+'%':'—';
+    skewEl.className='stat-val'+(st.skew>5?' gold':st.skew<-2?' red':'');
+    document.getElementById('s-contracts').textContent=json.total;
+    document.getElementById('s-clean-sub').textContent=json.clean+' clean';
+
+    // Cleaning log
+    const logEl=document.getElementById('clean-log');
+    logEl.style.display='block';
+    logEl.innerHTML=`<span class="ok">✓ ${json.clean} clean</span>  ·  <span class="bad">✗ ${json.total-json.clean} outliers</span>  ·  <span class="warn">Filters: lastPrice>0 → moneyness 0.5–1.6x → volume>0 → 3σ outlier removal → BS IV calculation</span>`;
+
+    // Expiry tabs
+    const tabsEl=document.getElementById('expiry-tabs');
+    tabsEl.innerHTML=json.expiries.map((e,i)=>
+      `<button class="exp-tab ${i===0?'active':''}" onclick="selectExpiry(${i},this)">${e.expiry} · ${e.dte}d</button>`
+    ).join('');
+    S.activeExpiry=0;
+
+    renderSmile(0);
+    renderTerm(json);
+    renderSurface(json);
+
+    // Reset AI
+    document.getElementById('ai-out-surface').innerHTML='<span class="ai-placeholder">Surface loaded — click to explain.</span>';
+    const aiBtn=document.getElementById('ai-btn-surface'); aiBtn.disabled=false;
+    document.getElementById('ai-btn-surface-text').textContent='✦ Explain this surface';
+
+  }catch(e){
+    ['smile','term','surface'].forEach(id=>document.getElementById(id+'-overlay').textContent='Error: '+e.message);
+  }
+}
+
+// ── Smile chart ───────────────────────────────────────────────────────────
+function selectExpiry(idx,btn){
+  S.activeExpiry=idx;
+  document.querySelectorAll('.exp-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderSmile(idx);
+}
+
+function renderSmile(idx){
+  const expiry=S.surface?.expiries[idx]; if(!expiry) return;
+  const canvas=document.getElementById('smile-chart'), overlay=document.getElementById('smile-overlay');
+  if(S.smileChart){S.smileChart.destroy();S.smileChart=null;}
+  const clean=expiry.contracts.filter(c=>c.clean);
+  const dirty=expiry.contracts.filter(c=>!c.clean);
+  if(!clean.length){overlay.textContent='No clean data';return;}
+  overlay.style.display='none'; canvas.style.display='block';
+
+  const raw=clean.map(c=>({x:c.moneyness,y:c.iv_pct}));
+  const smooth=splineInterp(raw,60);
+
+  const datasets=[
+    {label:'Interpolated',data:smooth,type:'line',borderColor:'#1a4a3a',borderWidth:2.5,pointRadius:0,fill:false,showLine:true,tension:0.3},
+    {label:'Clean IVs',data:raw,backgroundColor:'rgba(26,74,58,0.65)',borderColor:'#1a4a3a',borderWidth:1,pointRadius:3.5,pointHoverRadius:6},
+  ];
+  if(dirty.length) datasets.push({
+    label:'Outliers',data:dirty.map(c=>({x:c.moneyness,y:c.iv_pct})),
+    backgroundColor:'rgba(192,57,43,0.4)',borderColor:'#c0392b',borderWidth:1,pointRadius:3.5,pointStyle:'crossRot',
+  });
+
+  S.smileChart=new Chart(canvas,{
+    type:'scatter', data:{datasets},
+    options:{responsive:true,
+      plugins:{
+        legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,titleColor:'#333',padding:10,
+          titleFont:{family:'JetBrains Mono',size:10},bodyFont:{family:'JetBrains Mono',size:11,weight:'600'},
+          callbacks:{title:i=>`${(+i[0].parsed.x).toFixed(3)}x moneyness`,label:c=>`  IV: ${c.parsed.y.toFixed(2)}%`}}
+      },
+      scales:{
+        x:{title:{display:true,text:'Moneyness (K/S)',color:'#999',font:{family:'JetBrains Mono',size:10}},
+           grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},callback:v=>v.toFixed(2)+'x'}},
+        y:{title:{display:true,text:'Implied Vol (%)',color:'#999',font:{family:'JetBrains Mono',size:10}},
+           grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},callback:v=>v.toFixed(1)+'%'}}
+      }
+    }
+  });
+}
+
+// ── Term structure ────────────────────────────────────────────────────────
+function renderTerm(data){
+  const canvas=document.getElementById('term-chart'), overlay=document.getElementById('term-overlay');
+  if(S.termChart){S.termChart.destroy();S.termChart=null;}
+  const pts=data.expiries.map(e=>{
+    const clean=e.contracts.filter(c=>c.clean); if(!clean.length) return null;
+    const atm=clean.reduce((b,c)=>Math.abs(c.moneyness-1)<Math.abs(b.moneyness-1)?c:b);
+    const otmP=clean.filter(c=>c.moneyness<0.95&&c.moneyness>0.82);
+    const otmC=clean.filter(c=>c.moneyness>1.05&&c.moneyness<1.18);
+    const pIv=otmP.length?otmP.reduce((s,c)=>s+c.iv_pct,0)/otmP.length:null;
+    const cIv=otmC.length?otmC.reduce((s,c)=>s+c.iv_pct,0)/otmC.length:null;
+    return{dte:e.dte,atm_iv:+atm.iv_pct.toFixed(2),skew:(pIv&&cIv)?+(pIv-cIv).toFixed(2):null};
+  }).filter(Boolean);
+  if(!pts.length){overlay.textContent='No term structure data';return;}
+  overlay.style.display='none'; canvas.style.display='block';
+  S.termChart=new Chart(canvas,{type:'line',
+    data:{labels:pts.map(p=>p.dte+'d'),datasets:[
+      {label:'ATM IV',data:pts.map(p=>p.atm_iv),borderColor:'#1a4a3a',backgroundColor:'rgba(26,74,58,0.07)',borderWidth:2.5,pointRadius:5,pointBackgroundColor:'#1a4a3a',tension:0.3,fill:true,yAxisID:'y'},
+      {label:'25Δ Skew',data:pts.map(p=>p.skew),borderColor:'#c0392b',borderWidth:2,pointRadius:4,pointBackgroundColor:'#c0392b',tension:0.3,fill:false,yAxisID:'y2',borderDash:[4,3]},
+    ]},
+    options:{responsive:true,
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,
+          titleFont:{family:'JetBrains Mono',size:11,weight:'600'},bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y?.toFixed(2)}%`}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:11}}},
+        y:{position:'left',grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},callback:v=>v.toFixed(1)+'%'}},
+        y2:{position:'right',grid:{display:false},ticks:{color:'#c0392b',font:{family:'JetBrains Mono',size:10},callback:v=>v.toFixed(1)+'%'}},
+      }
+    }
+  });
+}
+
+// ── Surface heatmap ───────────────────────────────────────────────────────
+function renderSurface(data){
+  const overlay=document.getElementById('surface-overlay'),container=document.getElementById('surface-container');
+  const mBuckets=[0.70,0.75,0.80,0.85,0.90,0.95,1.00,1.05,1.10,1.15,1.20,1.25,1.30];
+  const rows=data.expiries.map(e=>{
+    const clean=e.contracts.filter(c=>c.clean); if(clean.length<3) return null;
+    const ivRow=mBuckets.map(m=>{
+      const near=[...clean].sort((a,b)=>Math.abs(a.moneyness-m)-Math.abs(b.moneyness-m)).slice(0,3);
+      if(!near.length) return null;
+      const tot=near.reduce((s,c)=>s+1/Math.max(.001,Math.abs(c.moneyness-m)),0);
+      const wt =near.reduce((s,c)=>s+c.iv_pct/Math.max(.001,Math.abs(c.moneyness-m)),0);
+      return+(wt/tot).toFixed(2);
+    });
+    return{dte:e.dte,ivs:ivRow};
+  }).filter(Boolean);
+  if(!rows.length){overlay.textContent='Not enough data';return;}
+  const all=rows.flatMap(r=>r.ivs.filter(v=>v!==null));
+  const mn=Math.min(...all), mx=Math.max(...all);
+  overlay.style.display='none'; container.style.display='block';
+  document.getElementById('surface-grid').innerHTML=[...rows].reverse().map(row=>`
+    <div class="surface-row">
+      <div class="surface-lbl">${row.dte}d</div>
+      ${row.ivs.map((iv,i)=>{
+        if(iv===null) return `<div class="surface-cell" style="background:var(--off)"></div>`;
+        const c=ivColour(iv,mn,mx);
+        return `<div class="surface-cell" title="${mBuckets[i].toFixed(2)}x · ${iv.toFixed(1)}% IV" style="background:${c.bg};color:${c.text}">${iv.toFixed(0)}%</div>`;
+      }).join('')}
+    </div>`).join('');
+  document.getElementById('surface-axis').innerHTML=
+    mBuckets.map(m=>`<div class="surface-axis-lbl">${m.toFixed(2)}</div>`).join('');
+}
+
+// ── Historical comparison ─────────────────────────────────────────────────
+function buildPeriodButtons(){
+  if(!S.tickers.length) return;
+  // Find all fetch dates for this ticker
+  const dates=[...new Set(S.tickers.filter(t=>t.ticker===S.activeTicker).map(t=>t.fetch_date))].sort().reverse();
+  const btnEl=document.getElementById('period-btns');
+  if(dates.length<=1){
+    btnEl.innerHTML=`<span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--faint)">Only one snapshot available — run fetch_options.py again tomorrow to compare</span>`;
+    return;
+  }
+  // Show all available dates as comparison targets (skip most recent = current)
+  btnEl.innerHTML=dates.slice(1).map(d=>`
+    <button class="period-btn" onclick="loadComparePeriod('${d}',this)">${d}</button>`
+  ).join('');
+}
+
+async function loadComparePeriod(date, btn){
+  S.activePeriod=date;
+  document.querySelectorAll('.period-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('compare-status').textContent='Loading...';
+
+  try{
+    const json=await fetch(`/api/vol/surface?ticker=${S.activeTicker}&type=${S.activeType}&date=${date}`).then(r=>r.json());
+    if(json.error){document.getElementById('compare-status').textContent=json.error;return;}
+    S.compareSurface=json;
+
+    const curr=surfaceStats(S.surface.expiries);
+    const hist=surfaceStats(json.expiries);
+
+    document.getElementById('cth-then').textContent=date;
+    document.getElementById('cth-now').textContent=S.surface.fetch_date;
+    document.getElementById('compare-subtitle').textContent=`${S.surface.fetch_date} vs ${date}`;
+
+    const rows=[];
+    const addRow=(label,now,then,unit='%',higherIsBetter=false)=>{
+      if(now===null||then===null) return;
+      const diff=+(now-then).toFixed(2);
+      const diffStr=(diff>=0?'+':'')+diff+unit;
+      const cls=diff===0?'neu':((diff>0)===higherIsBetter?'up':'dn');
+      const signal=diff===0?'Unchanged'
+        :label==='ATM IV'?(diff>0?'↑ Vol elevated — event risk or stress':'↓ Vol compressed — calm/complacency')
+        :label==='Avg IV'?(diff>0?'↑ Surface vol rising':'↓ Surface vol falling')
+        :label==='25Δ Skew'?(diff>0?'↑ Put demand rising — hedging':'↓ Skew compressing'):'';
+      rows.push(`<tr><td>${label}</td><td class="neu">${then.toFixed(2)}${unit}</td><td class="neu">${now.toFixed(2)}${unit}</td><td class="${cls}">${diffStr}</td><td style="font-size:10px;color:var(--muted)">${signal}</td></tr>`);
+    };
+
+    addRow('ATM IV',curr.atmIv,hist.atmIv);
+    addRow('Avg IV',curr.avgIv,hist.avgIv);
+    addRow('25Δ Skew',curr.skew,hist.skew);
+
+    document.getElementById('compare-tbody').innerHTML=rows.join('');
+    document.getElementById('compare-table-wrap').style.display='block';
+    document.getElementById('compare-status').textContent=`Comparing ${S.surface.fetch_date} vs ${date}`;
+
+    // Show comparison AI section
+    document.getElementById('ai-compare-section').style.display='block';
+    document.getElementById('ai-compare-subtitle').textContent=`${S.surface.fetch_date} vs ${date}`;
+    document.getElementById('ai-out-compare').innerHTML='<span class="ai-placeholder">Click to explain how the vol regime has shifted.</span>';
+    document.getElementById('ai-btn-compare').disabled=false;
+    document.getElementById('ai-btn-compare-text').textContent='✦ Explain the shift';
+
+    // Update comparison deltas in stats strip
+    if(curr.atmIv!==null&&hist.atmIv!==null){
+      const d=+(curr.atmIv-hist.atmIv).toFixed(2);
+      const el=document.getElementById('s-atmiv-delta');
+      el.textContent=(d>=0?'▲ +':' ▼ ')+Math.abs(d)+'% vs '+date;
+      el.className='stat-delta '+(d>0?'dn':'up');
+    }
+    if(curr.skew!==null&&hist.skew!==null){
+      const d=+(curr.skew-hist.skew).toFixed(2);
+      const el=document.getElementById('s-skew-delta');
+      el.textContent=(d>=0?'▲ +':' ▼ ')+Math.abs(d)+'% vs '+date;
+      el.className='stat-delta '+(d>0?'dn':'up');
+    }
+
+  }catch(e){document.getElementById('compare-status').textContent='Error: '+e.message;}
+}
+
+// ── AI streaming helper ───────────────────────────────────────────────────
+function streamAI(btnId,btnTextId,outId,payload){
+  const btn=document.getElementById(btnId), out=document.getElementById(outId);
+  btn.disabled=true; document.getElementById(btnTextId).textContent='Analysing...';
+  out.innerHTML='<span class="ai-cursor"></span>';
+  let text='',cachedAt='',cachedModel='';
+  fetch('/api/vol/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+  .then(res=>{
+    const reader=res.body.getReader(),dec=new TextDecoder();
+    function pump(){reader.read().then(({done,value})=>{
+      if(done) return;
+      dec.decode(value).split('\n').forEach(line=>{
+        if(!line.startsWith('data: ')) return;
+        const chunk=line.slice(6);
+        if(chunk==='[DONE]'){
+          btn.disabled=false; document.getElementById(btnTextId).textContent='↺ Regenerate';
+          const cur=out.querySelector('.ai-cursor'); if(cur) cur.remove();
+          let badge=`<div class="ai-badge">✦ Saved · ${cachedModel||'claude-sonnet-4-6'}`;
+          if(cachedAt) badge+=` · Cache (${new Date(cachedAt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})})`;
+          out.innerHTML+=badge+'</div>'; return;
+        }
+        if(chunk.startsWith('[CACHED]')){const p=chunk.split('|');cachedAt=p[1]||'';cachedModel=p[2]||'';return;}
+        if(chunk.startsWith('[ERROR]')){out.innerHTML=`<span style="color:var(--red)">${chunk.replace('[ERROR] ','')}</span>`;btn.disabled=false;document.getElementById(btnTextId).textContent='✦ Try again';return;}
+        text+=chunk.replace(/\|\|/g,'\n');
+        out.innerHTML=text.split('\n\n').filter(p=>p.trim()).map(p=>`<p style="margin-bottom:12px">${p.replace(/\n/g,'<br>')}</p>`).join('')+'<span class="ai-cursor"></span>';
+      });
+      pump();
+    });}
+    pump();
+  }).catch(e=>{out.innerHTML=`<span style="color:var(--red)">Error: ${e.message}</span>`;btn.disabled=false;document.getElementById(btnTextId).textContent='✦ Try again';});
+}
+
+function explainSurface(){
+  if(!S.surface) return;
+  const st=surfaceStats(S.surface.expiries);
+  const exStats=S.surface.expiries.map(e=>{
+    const clean=e.contracts.filter(c=>c.clean); if(!clean.length) return null;
+    const atm=clean.reduce((b,c)=>Math.abs(c.moneyness-1)<Math.abs(b.moneyness-1)?c:b);
+    const otmP=clean.filter(c=>c.moneyness<0.95&&c.moneyness>0.82);
+    const otmC=clean.filter(c=>c.moneyness>1.05&&c.moneyness<1.18);
+    const pIv=otmP.length?otmP.reduce((s,c)=>s+c.iv_pct,0)/otmP.length:null;
+    const cIv=otmC.length?otmC.reduce((s,c)=>s+c.iv_pct,0)/otmC.length:null;
+    return{expiry:e.expiry,dte:e.dte,atm_iv:+atm.iv_pct.toFixed(2),skew:(pIv&&cIv)?+(pIv-cIv).toFixed(2):null,contracts:clean.length};
+  }).filter(Boolean);
+  const tInfo=S.tickers.find(t=>t.ticker===S.activeTicker)||{};
+  streamAI('ai-btn-surface','ai-btn-surface-text','ai-out-surface',{
+    ticker:S.activeTicker, fetch_date:S.surface.fetch_date,
+    spot:S.surface.spot, avg_iv:S.surface.avg_iv,
+    expiries:exStats, analysis_type:'surface', label:tInfo.label||S.activeTicker,
+  });
+}
+
+function explainComparison(){
+  if(!S.surface||!S.compareSurface) return;
+  const curr=surfaceStats(S.surface.expiries);
+  const hist=surfaceStats(S.compareSurface.expiries);
+  const tInfo=S.tickers.find(t=>t.ticker===S.activeTicker)||{};
+  streamAI('ai-btn-compare','ai-btn-compare-text','ai-out-compare',{
+    ticker:S.activeTicker, fetch_date:S.surface.fetch_date,
+    compare_date:S.activePeriod, spot:S.surface.spot,
+    avg_iv:S.surface.avg_iv,
+    analysis_type:'comparison', label:tInfo.label||S.activeTicker,
+    expiries:[{
+      expiry:'current',dte:0,
+      atm_iv:curr.atmIv||0, skew:curr.skew||0, contracts:S.surface.clean
+    },{
+      expiry:S.activePeriod,dte:0,
+      atm_iv:hist.atmIv||0, skew:hist.skew||0, contracts:S.compareSurface.clean
+    }],
+    current_stats:curr, historical_stats:hist,
+    current_spot:S.surface.spot, historical_spot:S.compareSurface.spot,
+  });
+}
+
+loadTickers();
+</script>
+</body>
+</html>

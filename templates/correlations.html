@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Correlation Detector — CostelloeLabs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --green:#1a4a3a; --green-bg:#e8f0ed; --gold:#b8960c; --gold-bg:#fdf6e3;
+      --red:#c0392b; --red-bg:#fdf0ee; --amber:#d35400; --amber-bg:#fdf3ee;
+      --text:#111; --muted:#555; --faint:#999; --border:#e0e0e0;
+      --bg:#fff; --off:#f7f7f5; --radius:6px;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); }
+
+    .page { max-width:1200px; margin:0 auto; padding:36px 48px 80px; }
+    .eyebrow { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); margin-bottom:6px; }
+    .page-title { font-size:clamp(24px,3vw,38px); font-weight:900; letter-spacing:-.03em; margin-bottom:8px; }
+    .page-sub { font-size:13px; color:var(--muted); line-height:1.6; max-width:560px; margin-bottom:28px; }
+    .slabel { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--faint); margin-bottom:8px; }
+
+    /* ── Anomaly alert banner ── */
+    .anomaly-banner { border-radius:var(--radius); padding:12px 16px; margin-bottom:20px; display:none; }
+    .anomaly-banner.active { display:flex; align-items:center; gap:12px; background:var(--amber-bg); border:1.5px solid #e67e22; }
+    .anomaly-banner.none { display:flex; align-items:center; gap:12px; background:var(--green-bg); border:1.5px solid #c0d8cf; }
+    .anomaly-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+    .anomaly-dot.active { background:var(--amber); animation:pulse 1.5s ease-in-out infinite; }
+    .anomaly-dot.none { background:var(--green); }
+    .anomaly-text { font-family:'JetBrains Mono',monospace; font-size:12px; }
+
+    /* ── Pair cards grid ── */
+    .pairs-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:12px; margin-bottom:20px; }
+    .pair-card { background:var(--bg); border:1.5px solid var(--border); border-radius:10px; padding:16px 18px; cursor:pointer; transition:all .15s; }
+    .pair-card:hover { border-color:var(--green); transform:translateY(-1px); box-shadow:0 4px 16px rgba(0,0,0,.06); }
+    .pair-card.active { border-color:var(--green); background:var(--green-bg); }
+    .pair-card.anomaly { border-color:var(--amber); background:var(--amber-bg); }
+    .pair-card.anomaly:hover { border-color:var(--amber); }
+    .pair-card.anomaly.active { border-color:var(--amber); }
+
+    .pc-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px; }
+    .pc-label { font-size:13px; font-weight:800; letter-spacing:-.01em; }
+    .pc-tickers { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-top:1px; }
+    .pc-badge { font-family:'JetBrains Mono',monospace; font-size:9px; padding:3px 8px; border-radius:3px; border:1px solid; }
+    .pc-badge.ok     { color:var(--green); border-color:#c0d8cf; background:var(--green-bg); }
+    .pc-badge.warn   { color:var(--amber); border-color:#e8a87c; background:var(--amber-bg); }
+    .pc-badge.no-data { color:var(--faint); border-color:var(--border); background:var(--off); }
+
+    .pc-corrs { display:flex; gap:12px; margin-bottom:6px; }
+    .pc-corr { display:flex; flex-direction:column; gap:2px; }
+    .pc-corr-lbl { font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--faint); letter-spacing:.08em; text-transform:uppercase; }
+    .pc-corr-val { font-family:'JetBrains Mono',monospace; font-size:15px; font-weight:600; letter-spacing:-.01em; }
+    .pc-corr-val.pos { color:var(--green); }
+    .pc-corr-val.neg { color:var(--red); }
+    .pc-corr-val.neu { color:var(--muted); }
+
+    .pc-z { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); }
+    .pc-z.warn { color:var(--amber); font-weight:600; }
+
+    /* ── Mini sparkline ── */
+    .pc-spark { height:28px; margin-top:6px; }
+
+    /* ── Detail panel ── */
+    .detail-panel { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:22px; margin-bottom:16px; display:none; }
+    .detail-panel.visible { display:block; }
+    .detail-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:16px; flex-wrap:wrap; gap:10px; }
+    .detail-title { font-size:16px; font-weight:900; letter-spacing:-.02em; margin-bottom:3px; }
+    .detail-desc { font-size:12px; color:var(--muted); max-width:500px; line-height:1.5; }
+
+    /* ── Period buttons ── */
+    .period-row { display:flex; gap:6px; margin-bottom:14px; }
+    .period-btn { font-family:'JetBrains Mono',monospace; font-size:10px; background:var(--off); border:1px solid var(--border); color:var(--muted); padding:5px 10px; border-radius:var(--radius); cursor:pointer; transition:all .15s; }
+    .period-btn:hover { border-color:var(--green); color:var(--green); }
+    .period-btn.active { background:var(--green); border-color:var(--green); color:#fff; }
+
+    /* ── Chart card ── */
+    .chart-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:20px; margin-bottom:16px; position:relative; }
+    .chart-ttl { font-size:13px; font-weight:800; letter-spacing:-.01em; margin-bottom:2px; }
+    .chart-sub { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-bottom:14px; }
+    .chart-overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--faint); border-radius:10px; background:var(--bg); z-index:2; }
+
+    /* ── Anomaly log ── */
+    .anomaly-log { background:var(--off); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin-bottom:16px; }
+    .al-header { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); padding:8px 14px; background:var(--bg); border-bottom:1px solid var(--border); display:grid; grid-template-columns:140px 1fr 80px 80px 1fr; gap:8px; }
+    .al-row { display:grid; grid-template-columns:140px 1fr 80px 80px 1fr; gap:8px; padding:8px 14px; border-bottom:1px solid var(--border); font-family:'JetBrains Mono',monospace; font-size:11px; align-items:center; }
+    .al-row:last-child { border-bottom:none; }
+    .al-row .warn { color:var(--amber); font-weight:600; }
+    .al-row .ok   { color:var(--green); }
+
+    /* ── AI section ── */
+    .ai-section { border:1.5px solid var(--border); border-radius:10px; overflow:hidden; }
+    .ai-hdr { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--border); background:var(--off); flex-wrap:wrap; gap:8px; }
+    .ai-btn { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; background:var(--green); color:#fff; border:none; padding:8px 16px; border-radius:999px; cursor:pointer; transition:all .15s; }
+    .ai-btn:hover { background:#0f2d24; }
+    .ai-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+    .ai-out { padding:20px; font-size:14px; line-height:1.8; color:var(--text); min-height:70px; }
+    .ai-placeholder { color:var(--faint); font-style:italic; font-size:13px; }
+    .ai-cursor { display:inline-block; width:2px; height:1em; background:var(--green); margin-left:2px; animation:blink .7s ease-in-out infinite; vertical-align:text-bottom; }
+    .ai-badge { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-top:10px; padding-top:8px; border-top:1px solid var(--border); }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+    @media(max-width:960px){
+   .nav-apps { display:none; }
+      .page { padding:20px 16px 60px; }
+      .pairs-grid { grid-template-columns:1fr; }
+      .al-header,.al-row { grid-template-columns:1fr 1fr; }
+    }
+
+    nav {
+      display:grid;
+      grid-template-columns:auto 1fr auto;
+      align-items:center;
+      padding:0 24px;
+      height:56px;
+      border-bottom:1px solid var(--border);
+      position:sticky; top:0; z-index:100; background:var(--bg);
+      gap:12px;
+    }
+    .nav-logo { font-weight:800; font-size:17px; color:var(--green); text-decoration:none; letter-spacing:-.01em; white-space:nowrap; }
+    .nav-logo span { color:var(--gold); }
+    .nav-centre { display:flex; gap:2px; justify-content:center; flex-wrap:wrap; }
+    .nav-link {
+      font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500;
+      color:var(--muted); text-decoration:none; padding:5px 9px;
+      border-radius:var(--radius); border:1px solid transparent; transition:all .15s;
+      white-space:nowrap;
+    }
+    .nav-link:hover { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; }
+    .nav-link.active { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; font-weight:600; }
+    .nav-right { display:flex; justify-content:flex-end; white-space:nowrap; }
+    .nav-home { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); text-decoration:none; transition:color .15s; }
+    .nav-home:hover { color:var(--green); }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">Costelloe<span>Labs</span></a>
+  <div class="nav-centre">
+    <a class="nav-link" href="/dashboard">RTR</a>
+    <a class="nav-link" href="/yield-curve">Yield Curve</a>
+    <a class="nav-link" href="/vol-surface">Vol Surface</a>
+    <a class="nav-link" href="/factor-analyzer">Factor</a>
+    <a class="nav-link active" href="/correlations">Correlations</a>
+    <a class="nav-link" href="/momentum">Momentum</a>
+    <a class="nav-link" href="/monte-carlo">Monte Carlo</a>
+    <a class="nav-link" href="/vol-targeting">Vol Targeting</a>
+  </div>
+  <div class="nav-right">
+    <a class="nav-home" href="/">← All Apps</a>
+  </div>
+</nav>
+
+<div class="page">
+
+  <div class="eyebrow">// 05 — Cross-Asset</div>
+  <h1 class="page-title">Correlation Anomaly Detector</h1>
+  <p class="page-sub">Rolling 30-day and 90-day correlations across 7 cross-asset pairs. Flags when relationships break from historical norms via z-score or sign flip. Claude explains what the breakdown signals.</p>
+
+  <!-- Anomaly banner -->
+  <div class="anomaly-banner" id="anomaly-banner">
+    <div class="anomaly-dot" id="anomaly-dot"></div>
+    <div class="anomaly-text" id="anomaly-text">Loading correlation data...</div>
+  </div>
+
+  <!-- Pair cards -->
+  <div class="slabel">// 7 Cross-Asset Pairs — click to drill in</div>
+  <div class="pairs-grid" id="pairs-grid">
+    <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--faint);padding:20px 0;grid-column:1/-1">
+      Loading... (run python fetch_correlations.py first if empty)
+    </div>
+  </div>
+
+  <!-- Detail panel — shown when a pair is selected -->
+  <div class="detail-panel" id="detail-panel">
+    <div class="detail-header">
+      <div>
+        <div class="detail-title" id="detail-title">—</div>
+        <div class="detail-desc" id="detail-desc">—</div>
+      </div>
+      <div class="period-row" id="period-row">
+        <button class="period-btn" onclick="setPeriod(90,this)">3M</button>
+        <button class="period-btn active" onclick="setPeriod(365,this)">1Y</button>
+        <button class="period-btn" onclick="setPeriod(730,this)">2Y</button>
+        <button class="period-btn" onclick="setPeriod(1095,this)">3Y</button>
+      </div>
+    </div>
+
+    <!-- Rolling correlation chart -->
+    <div class="chart-card">
+      <div class="chart-ttl">Rolling Correlations — <span id="chart-pair-label">—</span></div>
+      <div class="chart-sub">30-day (dashed) and 90-day (solid) rolling correlation · shaded = anomaly flagged · zero line = sign flip threshold</div>
+      <div class="chart-overlay" id="corr-overlay">Select a pair above</div>
+      <canvas id="corr-chart" style="display:none;height:280px"></canvas>
+    </div>
+
+    <!-- Anomaly log for this pair -->
+    <div id="pair-anomaly-section" style="display:none">
+      <div class="slabel" style="margin-bottom:6px">// Anomaly log — this pair</div>
+      <div class="anomaly-log">
+        <div class="al-header">
+          <span>Date</span><span>Pair</span><span>Corr 30d</span><span>Corr 90d</span><span>Flag</span>
+        </div>
+        <div id="pair-anomaly-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- All anomalies table -->
+  <div id="all-anomalies-section" style="display:none;margin-bottom:16px">
+    <div class="slabel" style="margin-bottom:6px">// Active Anomalies — All Pairs</div>
+    <div class="anomaly-log">
+      <div class="al-header">
+        <span>Date</span><span>Pair</span><span>Corr 30d</span><span>Corr 90d</span><span>Flag</span>
+      </div>
+      <div id="all-anomaly-body"></div>
+    </div>
+  </div>
+
+  <!-- AI section -->
+  <div class="ai-section">
+    <div class="ai-hdr">
+      <div>
+        <div class="eyebrow" style="margin-bottom:2px">// AI Analysis — Cross-Asset Regime</div>
+        <div style="font-size:14px;font-weight:800;letter-spacing:-.01em">Correlation Breakdown Analysis</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-top:2px">Claude reads the full correlation matrix and explains what any breakdowns signal about the macro regime</div>
+      </div>
+      <button class="ai-btn" id="ai-btn" onclick="explainCorrelations()">
+        <span id="ai-btn-text">✦ Analyse the regime</span>
+      </button>
+    </div>
+    <div class="ai-out" id="ai-out">
+      <span class="ai-placeholder">Load correlation data then click to get a macro strategy interpretation of the current cross-asset regime and any anomalies.</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const S = {
+  pairs: [], activePair: null, activePeriod: 365,
+  corrChart: null, sparkCharts: {},
+};
+
+// ── Colour helpers ─────────────────────────────────────────────────────────
+function corrColour(v){
+  if(v===null||v===undefined) return 'var(--faint)';
+  if(v > 0.3) return 'var(--green)';
+  if(v < -0.3) return 'var(--red)';
+  return 'var(--muted)';
+}
+function corrClass(v){
+  if(v===null||v===undefined) return 'neu';
+  return v > 0.05 ? 'pos' : v < -0.05 ? 'neg' : 'neu';
+}
+
+// ── Load pairs overview ────────────────────────────────────────────────────
+async function loadPairs(){
+  try{
+    const json = await fetch('/api/correlations/pairs').then(r=>r.json());
+    S.pairs = json;
+
+    const anomalyCount = json.filter(p=>p.is_anomaly).length;
+    const banner = document.getElementById('anomaly-banner');
+    const dot    = document.getElementById('anomaly-dot');
+    const text   = document.getElementById('anomaly-text');
+
+    if(!json.length){
+      banner.className='anomaly-banner none';
+      text.textContent='No data — run: python fetch_correlations.py';
+      dot.className='anomaly-dot none';
+    } else if(anomalyCount > 0){
+      banner.className='anomaly-banner active';
+      dot.className='anomaly-dot active';
+      text.textContent=`${anomalyCount} anomaly${anomalyCount>1?'ies':''} detected — correlation breakdown from historical norms`;
+    } else {
+      banner.className='anomaly-banner none';
+      dot.className='anomaly-dot none';
+      text.textContent='All pairs within normal range — no anomalies flagged';
+    }
+
+    renderPairCards(json);
+    renderAllAnomalies(json);
+
+  }catch(e){
+    document.getElementById('anomaly-text').textContent = 'Error: '+e.message;
+  }
+}
+
+function renderPairCards(pairs){
+  const grid = document.getElementById('pairs-grid');
+  if(!pairs.length){
+    grid.innerHTML=`<div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--red);grid-column:1/-1;padding:20px 0">
+      No data. Run: <strong>python fetch_correlations.py</strong></div>`;
+    return;
+  }
+
+  grid.innerHTML = pairs.map(p=>{
+    const hasData = p.corr_90d !== null;
+    const isAnom  = p.is_anomaly;
+    const cardCls = isAnom ? 'pair-card anomaly' : 'pair-card';
+    const badgeCls = !hasData ? 'no-data' : isAnom ? 'warn' : 'ok';
+    const badgeTxt = !hasData ? 'No data' : isAnom ? '⚠ Anomaly' : '✓ Normal';
+    const c30  = p.corr_30d; const c90 = p.corr_90d;
+    const z30  = p.zscore_30d; const z90 = p.zscore_90d;
+    const zWarn30 = z30 !== null && Math.abs(z30) > 2;
+    const zWarn90 = z90 !== null && Math.abs(z90) > 2;
+    return `
+      <div class="${cardCls}" onclick="selectPair('${p.pair_id}')" id="pc-${p.pair_id}">
+        <div class="pc-header">
+          <div>
+            <div class="pc-label">${p.label}</div>
+            <div class="pc-tickers">${p.asset_a} vs ${p.asset_b}</div>
+          </div>
+          <span class="pc-badge ${badgeCls}">${badgeTxt}</span>
+        </div>
+        ${hasData ? `
+        <div class="pc-corrs">
+          <div class="pc-corr">
+            <span class="pc-corr-lbl">30d</span>
+            <span class="pc-corr-val ${corrClass(c30)}">${c30 !== null ? c30.toFixed(3) : '—'}</span>
+          </div>
+          <div class="pc-corr">
+            <span class="pc-corr-lbl">90d</span>
+            <span class="pc-corr-val ${corrClass(c90)}">${c90 !== null ? c90.toFixed(3) : '—'}</span>
+          </div>
+          <div class="pc-corr" style="margin-left:8px">
+            <span class="pc-corr-lbl">Z(30d)</span>
+            <span class="pc-z ${zWarn30?'warn':''}">${z30 !== null ? (z30>=0?'+':'')+z30.toFixed(1)+'σ' : '—'}</span>
+          </div>
+          <div class="pc-corr">
+            <span class="pc-corr-lbl">Z(90d)</span>
+            <span class="pc-z ${zWarn90?'warn':''}">${z90 !== null ? (z90>=0?'+':'')+z90.toFixed(1)+'σ' : '—'}</span>
+          </div>
+        </div>
+        <canvas class="pc-spark" id="spark-${p.pair_id}"></canvas>
+        ` : `<div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--faint);padding:8px 0">Run fetch_correlations.py to load data</div>`}
+        ${isAnom && p.anomaly_type ? `<div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--amber);margin-top:4px">→ ${p.anomaly_type}</div>` : ''}
+      </div>`;
+  }).join('');
+
+  // Draw sparklines
+  pairs.filter(p=>p.corr_90d!==null).forEach(p=>{
+    drawSparkline(p.pair_id);
+  });
+}
+
+async function drawSparkline(pairId){
+  const canvas = document.getElementById('spark-'+pairId);
+  if(!canvas) return;
+  if(S.sparkCharts[pairId]){ S.sparkCharts[pairId].destroy(); }
+  try{
+    const json = await fetch(`/api/correlations/series?pair=${pairId}&days=180`).then(r=>r.json());
+    if(json.error||!json.series) return;
+    const data = json.series;
+    const isAnom = S.pairs.find(p=>p.pair_id===pairId)?.is_anomaly;
+    S.sparkCharts[pairId] = new Chart(canvas, {
+      type:'line',
+      data:{labels:data.map(d=>d.date),datasets:[
+        {data:data.map(d=>d.corr_90d),borderColor:isAnom?'#d35400':'#1a4a3a',borderWidth:1.5,pointRadius:0,tension:0.3,fill:false},
+      ]},
+      options:{responsive:true,animation:false,
+        plugins:{legend:{display:false},tooltip:{enabled:false}},
+        scales:{x:{display:false},y:{display:false,min:-1,max:1}}
+      }
+    });
+  }catch(e){}
+}
+
+// ── Select a pair ──────────────────────────────────────────────────────────
+async function selectPair(pairId){
+  S.activePair = pairId;
+  document.querySelectorAll('.pair-card').forEach(c=>c.classList.remove('active'));
+  const card = document.getElementById('pc-'+pairId);
+  if(card) card.classList.add('active');
+
+  const pair = S.pairs.find(p=>p.pair_id===pairId);
+  if(!pair) return;
+
+  document.getElementById('detail-title').textContent = pair.label + ' — ' + pair.asset_a + ' vs ' + pair.asset_b;
+  document.getElementById('detail-desc').textContent  = pair.description || '';
+  document.getElementById('chart-pair-label').textContent = pair.label;
+  document.getElementById('detail-panel').classList.add('visible');
+
+  document.getElementById('corr-overlay').style.display='flex';
+  document.getElementById('corr-chart').style.display='none';
+
+  await loadPairDetail(pairId, S.activePeriod);
+  detail.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+const detail = document.getElementById('detail-panel');
+
+async function setPeriod(days, btn){
+  S.activePeriod = days;
+  document.querySelectorAll('.period-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if(S.activePair) await loadPairDetail(S.activePair, days);
+}
+
+async function loadPairDetail(pairId, days){
+  try{
+    const json = await fetch(`/api/correlations/series?pair=${pairId}&days=${days}`).then(r=>r.json());
+    if(json.error){ document.getElementById('corr-overlay').textContent=json.error; return; }
+    drawCorrChart(json.series, pairId);
+    renderPairAnomalies(json.series, pairId);
+  }catch(e){
+    document.getElementById('corr-overlay').textContent='Error: '+e.message;
+  }
+}
+
+// ── Correlation time series chart ─────────────────────────────────────────
+function drawCorrChart(series, pairId){
+  const canvas = document.getElementById('corr-chart');
+  const overlay = document.getElementById('corr-overlay');
+  if(S.corrChart){ S.corrChart.destroy(); S.corrChart=null; }
+  overlay.style.display='none'; canvas.style.display='block';
+
+  // Anomaly regions — build vertical highlight annotations using background
+  const labels = series.map(d=>d.date);
+
+  S.corrChart = new Chart(canvas, {
+    type:'line',
+    data:{labels, datasets:[
+      {
+        label:'90d correlation', data:series.map(d=>d.corr_90d),
+        borderColor:'#1a4a3a', backgroundColor:'transparent',
+        borderWidth:2.5, pointRadius:0, tension:0.3, fill:false,
+      },
+      {
+        label:'30d correlation', data:series.map(d=>d.corr_30d),
+        borderColor:'#b8960c', backgroundColor:'transparent',
+        borderWidth:1.5, pointRadius:0, tension:0.3, fill:false,
+        borderDash:[4,3],
+      },
+      {
+        label:'Anomaly', data:series.map(d=>d.is_anomaly?1:-1),
+        borderColor:'transparent',
+        backgroundColor:series.map(d=>d.is_anomaly?'rgba(211,84,0,0.12)':'transparent'),
+        borderWidth:0, pointRadius:0, fill:true, stepped:true,
+        yAxisID:'yAnomaly',
+      },
+    ]},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:10},
+          filter:item=>item.text!=='Anomaly'},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,
+          titleColor:'#333',padding:10,
+          titleFont:{family:'JetBrains Mono',size:11,weight:'600'},
+          bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{
+            label:c=>c.dataset.label==='Anomaly'?null:`  ${c.dataset.label}: ${c.parsed.y?.toFixed(3)}`,
+            afterBody:items=>{
+              const i=items[0]?.dataIndex;
+              if(i!==undefined&&series[i]?.anomaly_type)
+                return [`  ⚠ ${series[i].anomaly_type}`];
+              return [];
+            }
+          }
+        }
+      },
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+        y:{position:'left',min:-1,max:1,grid:{color:'#f5f5f5'},
+          ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},callback:v=>v.toFixed(2)},
+          title:{display:true,text:'Correlation',color:'#999',font:{family:'JetBrains Mono',size:10}}},
+        yAnomaly:{display:false,min:-1,max:1},
+      }
+    }
+  });
+
+  // Draw zero line manually via Chart.js plugin
+  S.corrChart.options.plugins.annotation = {
+    annotations:{
+      zeroLine:{type:'line',yMin:0,yMax:0,borderColor:'rgba(0,0,0,0.15)',borderWidth:1,borderDash:[4,4]}
+    }
+  };
+}
+
+// ── Anomaly log ───────────────────────────────────────────────────────────
+function renderPairAnomalies(series, pairId){
+  const anomalies = series.filter(d=>d.is_anomaly).slice(-10).reverse();
+  const section = document.getElementById('pair-anomaly-section');
+  const body    = document.getElementById('pair-anomaly-body');
+  if(!anomalies.length){ section.style.display='none'; return; }
+  section.style.display='block';
+  const pair = S.pairs.find(p=>p.pair_id===pairId);
+  body.innerHTML = anomalies.map(a=>`
+    <div class="al-row">
+      <span>${a.date}</span>
+      <span>${pair?.label||pairId}</span>
+      <span class="warn">${a.corr_30d?.toFixed(3)||'—'}</span>
+      <span class="warn">${a.corr_90d?.toFixed(3)||'—'}</span>
+      <span style="font-size:10px;color:var(--amber)">${a.anomaly_type||''}</span>
+    </div>`).join('');
+}
+
+function renderAllAnomalies(pairs){
+  const anomalies = pairs.filter(p=>p.is_anomaly);
+  const section   = document.getElementById('all-anomalies-section');
+  const body      = document.getElementById('all-anomaly-body');
+  if(!anomalies.length){ section.style.display='none'; return; }
+  section.style.display='block';
+  body.innerHTML = anomalies.map(a=>`
+    <div class="al-row">
+      <span>${a.latest_date||'—'}</span>
+      <span>${a.label}</span>
+      <span class="warn">${a.corr_30d?.toFixed(3)||'—'}</span>
+      <span class="warn">${a.corr_90d?.toFixed(3)||'—'}</span>
+      <span style="font-size:10px;color:var(--amber)">${a.anomaly_type||''}</span>
+    </div>`).join('');
+}
+
+// ── AI explanation ────────────────────────────────────────────────────────
+function explainCorrelations(){
+  if(!S.pairs.length) return;
+  const btn = document.getElementById('ai-btn'), out = document.getElementById('ai-out');
+  btn.disabled=true; document.getElementById('ai-btn-text').textContent='Analysing...';
+  out.innerHTML='<span class="ai-cursor"></span>';
+  let text='', cachedAt='', cachedModel='';
+  const today=new Date().toISOString().slice(0,10);
+  const payload={
+    pairs: S.pairs.map(p=>({
+      pair_id:p.pair_id, label:p.label,
+      corr_30d:p.corr_30d, corr_90d:p.corr_90d,
+      zscore_30d:p.zscore_30d, zscore_90d:p.zscore_90d,
+      is_anomaly:p.is_anomaly, anomaly_type:p.anomaly_type,
+    })),
+    snapshot_date: today,
+  };
+  fetch('/api/correlations/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+  .then(res=>{
+    const reader=res.body.getReader(),dec=new TextDecoder();
+    function pump(){reader.read().then(({done,value})=>{
+      if(done) return;
+      dec.decode(value).split('\n').forEach(line=>{
+        if(!line.startsWith('data: ')) return;
+        const chunk=line.slice(6);
+        if(chunk==='[DONE]'){
+          btn.disabled=false; document.getElementById('ai-btn-text').textContent='↺ Re-analyse';
+          const cur=out.querySelector('.ai-cursor'); if(cur) cur.remove();
+          let badge=`<div class="ai-badge">✦ Saved · ${cachedModel||'claude-sonnet-4-6'}`;
+          if(cachedAt) badge+=` · Cache (${new Date(cachedAt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})})`;
+          out.innerHTML+=badge+'</div>'; return;
+        }
+        if(chunk.startsWith('[CACHED]')){const p=chunk.split('|');cachedAt=p[1]||'';cachedModel=p[2]||'';return;}
+        if(chunk.startsWith('[ERROR]')){out.innerHTML=`<span style="color:var(--red)">${chunk.replace('[ERROR] ','')}</span>`;btn.disabled=false;document.getElementById('ai-btn-text').textContent='✦ Try again';return;}
+        text+=chunk.replace(/\|\|/g,'\n');
+        out.innerHTML=text.split('\n\n').filter(p=>p.trim()).map(p=>`<p style="margin-bottom:12px">${p.replace(/\n/g,'<br>')}</p>`).join('')+'<span class="ai-cursor"></span>';
+      });
+      pump();
+    });}
+    pump();
+  }).catch(e=>{out.innerHTML=`<span style="color:var(--red)">Error: ${e.message}</span>`;btn.disabled=false;document.getElementById('ai-btn-text').textContent='✦ Try again';});
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────
+loadPairs();
+</script>
+</body>
+</html>

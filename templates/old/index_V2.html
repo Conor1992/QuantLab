@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Costello Labs — Macro Dashboard</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Courier New', monospace;
+      background: #05070f;
+      color: #e8eaf0;
+      min-height: 100vh;
+      padding: 40px 24px;
+    }
+
+    .container { max-width: 960px; margin: 0 auto; }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 32px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      padding-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .header-left {}
+
+    .lab-name {
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.3);
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      font-size: 24px;
+      font-weight: normal;
+      margin-bottom: 4px;
+    }
+
+    .series-meta {
+      font-size: 12px;
+      color: rgba(255,255,255,0.35);
+    }
+
+    /* ── Series switcher ── */
+    .switcher {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .switcher-label {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.3);
+      margin-right: 4px;
+    }
+
+    .series-btn {
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: rgba(255,255,255,0.5);
+      padding: 6px 14px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+      letter-spacing: 0.04em;
+    }
+
+    .series-btn:hover {
+      border-color: rgba(255,255,255,0.25);
+      color: #e8eaf0;
+    }
+
+    .series-btn.active {
+      background: rgba(0, 229, 160, 0.1);
+      border-color: rgba(0, 229, 160, 0.5);
+      color: #00e5a0;
+    }
+
+    /* ── Stats ── */
+    .stats {
+      display: flex;
+      gap: 28px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+
+    .stat { display: flex; flex-direction: column; gap: 4px; }
+
+    .stat-label {
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.3);
+    }
+
+    .stat-value { font-size: 20px; color: #00e5a0; }
+    .stat-value.negative { color: #ff3d5a; }
+    .stat-value.neutral  { color: rgba(255,255,255,0.6); }
+
+    /* ── Chart card ── */
+    .chart-card {
+      background: #0c0f1e;
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 10px;
+      padding: 28px;
+      margin-bottom: 20px;
+      position: relative;
+      min-height: 340px;
+    }
+
+    .chart-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      color: rgba(255,255,255,0.25);
+      border-radius: 10px;
+      background: #0c0f1e;
+    }
+
+    /* ── Status bar ── */
+    .status {
+      font-size: 11px;
+      color: rgba(255,255,255,0.25);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: #00e5a0;
+      animation: blink 2s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+
+    .dot.error { background: #ff3d5a; animation: none; }
+    .dot.loading { background: rgba(255,255,255,0.25); animation: none; }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.15; }
+    }
+  </style>
+</head>
+
+<body>
+<div class="container">
+
+  <header>
+    <div class="header-left">
+      <div class="lab-name">Costello Labs — Real Time Reactions</div>
+      <h1 id="chart-title">Macro Dashboard</h1>
+      <div class="series-meta" id="series-meta">Loading series...</div>
+    </div>
+
+    <!-- Series switcher — buttons injected by JS once catalogue loads -->
+    <div class="switcher">
+      <span class="switcher-label">Series</span>
+      <div id="switcher-buttons">
+        <!-- populated dynamically from /api/catalogue -->
+      </div>
+    </div>
+  </header>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat">
+      <span class="stat-label">Latest</span>
+      <span class="stat-value" id="stat-latest">—</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">1 Year Ago</span>
+      <span class="stat-value neutral" id="stat-year-ago">—</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Change (1yr)</span>
+      <span class="stat-value" id="stat-change">—</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">5yr High</span>
+      <span class="stat-value neutral" id="stat-high">—</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">5yr Low</span>
+      <span class="stat-value neutral" id="stat-low">—</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Data Points</span>
+      <span class="stat-value neutral" id="stat-count">—</span>
+    </div>
+  </div>
+
+  <!-- Chart -->
+  <div class="chart-card">
+    <div class="chart-overlay" id="overlay">Loading...</div>
+    <canvas id="chart" style="display:none;"></canvas>
+  </div>
+
+  <!-- Status -->
+  <div class="status">
+    <div class="dot loading" id="dot"></div>
+    <span id="status-text">Connecting...</span>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+  /*
+   * STATE
+   * We keep a single `state` object so there is one place
+   * to look if something isn't working.
+   */
+  const state = {
+    activeSeries: "FEDFUNDS",   // which series is currently displayed
+    catalogue:    [],            // list from /api/catalogue
+    chart:        null,          // the Chart.js instance
+  };
+
+  // ── colour per series ───────────────────────────────────────────────────
+  // Each series gets its own colour so switching feels distinct.
+  const SERIES_COLOURS = {
+    FEDFUNDS: "#00e5a0",   // green
+    CPIAUCSL: "#ff9f43",   // amber
+    PAYEMS:   "#54a0ff",   // blue
+    DGS10:    "#ff6b9d",   // pink
+    UNRATE:   "#c8a2f5",   // purple
+    MANEMP:   "#ffd32a",   // yellow
+  };
+
+  const DEFAULT_COLOUR = "#00e5a0";
+
+  // ── format helper ───────────────────────────────────────────────────────
+  // Some series need different formatting (index vs percent vs thousands)
+  function formatValue(value, unit) {
+    if (!unit) return value.toFixed(2);
+    const u = unit.toLowerCase();
+    if (u.includes("percent"))    return value.toFixed(2) + "%";
+    if (u.includes("thousands"))  return (value / 1000).toFixed(1) + "M";  // show as millions
+    if (u.includes("index"))      return value.toFixed(1);
+    return value.toFixed(2);
+  }
+
+  // ── build the switcher buttons ──────────────────────────────────────────
+  function buildSwitcher(catalogue) {
+    const container = document.getElementById("switcher-buttons");
+    container.innerHTML = "";
+
+    // Short display labels for buttons
+    const SHORT_LABELS = {
+      FEDFUNDS: "Fed Funds",
+      CPIAUCSL: "CPI",
+      PAYEMS:   "NFP",
+      DGS10:    "10Y Yield",
+      UNRATE:   "Unemployment",
+      MANEMP:   "PMI Proxy",
+    };
+
+    catalogue.forEach(series => {
+      const btn = document.createElement("button");
+      btn.className   = "series-btn" + (series.series_id === state.activeSeries ? " active" : "");
+      btn.textContent = SHORT_LABELS[series.series_id] || series.series_id;
+      btn.dataset.id  = series.series_id;
+
+      btn.addEventListener("click", () => {
+        state.activeSeries = series.series_id;
+        document.querySelectorAll(".series-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        loadSeries(series.series_id);
+      });
+
+      container.appendChild(btn);
+    });
+  }
+
+  // ── update the stats row ────────────────────────────────────────────────
+  function updateStats(data, unit) {
+    const values = data.map(d => d.value);
+    const latest  = values[values.length - 1];
+    const yearAgo = values[values.length - 13] ?? values[0];
+    const change  = latest - yearAgo;
+    const high    = Math.max(...values);
+    const low     = Math.min(...values);
+
+    const fmtChange = (change >= 0 ? "+" : "") + formatValue(change, unit);
+
+    document.getElementById("stat-latest").textContent   = formatValue(latest, unit);
+    document.getElementById("stat-year-ago").textContent = formatValue(yearAgo, unit);
+    document.getElementById("stat-change").textContent   = fmtChange;
+    document.getElementById("stat-high").textContent     = formatValue(high, unit);
+    document.getElementById("stat-low").textContent      = formatValue(low, unit);
+    document.getElementById("stat-count").textContent    = data.length;
+
+    const changeEl = document.getElementById("stat-change");
+    changeEl.className = "stat-value " + (change < 0 ? "negative" : "");
+  }
+
+  // ── draw or update the chart ────────────────────────────────────────────
+  function drawChart(labels, values, seriesId, unit) {
+    const canvas = document.getElementById("chart");
+    const colour = SERIES_COLOURS[seriesId] || DEFAULT_COLOUR;
+
+    // If a chart already exists, destroy it before creating a new one.
+    // This is important — Chart.js holds onto the canvas and will throw
+    // an error if you try to create a second chart on the same canvas.
+    if (state.chart) {
+      state.chart.destroy();
+      state.chart = null;
+    }
+
+    document.getElementById("overlay").style.display = "none";
+    canvas.style.display = "block";
+
+    state.chart = new Chart(canvas, {
+      type: "line",
+      data: {
+        labels,
+        datasets: [{
+          label:            seriesId,
+          data:             values,
+          borderColor:      colour,
+          backgroundColor:  colour + "12",   // very faint fill
+          borderWidth:      2,
+          pointRadius:      0,
+          pointHoverRadius: 5,
+          fill:             true,
+          tension:          0.3,
+        }]
+      },
+      options: {
+        responsive: true,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: "#0c0f1e",
+            borderColor:     "rgba(255,255,255,0.1)",
+            borderWidth:     1,
+            titleColor:      "rgba(255,255,255,0.4)",
+            bodyColor:       colour,
+            callbacks: {
+              label: ctx => "  " + formatValue(ctx.parsed.y, unit)
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid:  { color: "rgba(255,255,255,0.04)" },
+            ticks: {
+              color:         "rgba(255,255,255,0.25)",
+              font:          { family: "Courier New", size: 11 },
+              maxTicksLimit: 10,
+            }
+          },
+          y: {
+            grid:  { color: "rgba(255,255,255,0.04)" },
+            ticks: {
+              color:    "rgba(255,255,255,0.25)",
+              font:     { family: "Courier New", size: 11 },
+              callback: val => formatValue(val, unit)
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // ── load a series from the API ──────────────────────────────────────────
+  async function loadSeries(seriesId) {
+    // Show loading state
+    document.getElementById("overlay").style.display = "flex";
+    document.getElementById("overlay").textContent   = "Loading...";
+    document.getElementById("chart").style.display   = "none";
+    document.getElementById("dot").className         = "dot loading";
+    document.getElementById("status-text").textContent = `Fetching ${seriesId}...`;
+
+    try {
+      const response = await fetch(`/api/series?id=${seriesId}`);
+      const json     = await response.json();
+
+      if (json.error) throw new Error(json.error);
+
+      const labels = json.data.map(d => d.date);
+      const values = json.data.map(d => d.value);
+
+      // Update header
+      document.getElementById("chart-title").textContent = json.series_name;
+      document.getElementById("series-meta").textContent =
+        `${json.frequency} · ${json.unit} · Source: FRED`;
+
+      updateStats(json.data, json.unit);
+      drawChart(labels, values, seriesId, json.unit);
+
+      document.getElementById("dot").className = "dot";
+      document.getElementById("status-text").textContent =
+        `${json.count} observations loaded · ${seriesId}`;
+
+    } catch (err) {
+      document.getElementById("overlay").textContent = "Error: " + err.message;
+      document.getElementById("overlay").style.color = "#ff3d5a";
+      document.getElementById("dot").className = "dot error";
+      document.getElementById("status-text").textContent = "Failed to load data";
+      console.error(err);
+    }
+  }
+
+  // ── boot sequence ───────────────────────────────────────────────────────
+  async function init() {
+    try {
+      // 1. Load the catalogue so we can build the switcher buttons
+      const res       = await fetch("/api/catalogue");
+      state.catalogue = await res.json();
+      buildSwitcher(state.catalogue);
+
+      // 2. Load the default series
+      await loadSeries(state.activeSeries);
+
+    } catch (err) {
+      document.getElementById("status-text").textContent = "Could not reach server: " + err.message;
+      document.getElementById("dot").className = "dot error";
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>

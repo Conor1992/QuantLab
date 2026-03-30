@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Boosting Strategies — CostelloeLabs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root{
+      --green:#1a4a3a;--green-bg:#e8f0ed;--gold:#b8960c;--gold-bg:#fdf6e3;
+      --red:#c0392b;--red-bg:#fdf0ee;--blue:#1a3a6b;--blue-bg:#eef2f8;
+      --purple:#6c3483;--teal:#0097a7;--orange:#e67e22;
+      --xgb:#1a4a3a;--lgb:#b8960c;--ada:#c0392b;
+      --text:#111;--muted:#555;--faint:#999;--border:#e0e0e0;
+      --bg:#fff;--off:#f7f7f5;--radius:6px;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);}
+    nav{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px;padding:0 32px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;background:var(--bg);}
+    .nav-logo{font-weight:800;font-size:17px;color:var(--green);text-decoration:none;letter-spacing:-.01em;white-space:nowrap;}
+    .nav-logo span{color:var(--gold);}
+    .nav-rows{display:flex;flex-direction:column;gap:0;overflow:hidden;}
+    .nav-row{display:flex;align-items:center;gap:1px;padding:5px 0;border-bottom:1px solid var(--border);}
+    .nav-row:last-child{border-bottom:none;}
+    .nav-row-label{font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);padding:0 10px 0 0;min-width:36px;}
+    .nav-link{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:500;color:var(--muted);text-decoration:none;padding:3px 8px;border-radius:4px;border:1px solid transparent;transition:all .12s;white-space:nowrap;}
+    .nav-link:hover{color:var(--green);background:var(--green-bg);border-color:#c0d8cf;}
+    .nav-link.active{color:var(--green);background:var(--green-bg);border-color:#c0d8cf;font-weight:700;}
+    .nav-link.ml.active{color:var(--blue);background:var(--blue-bg);border-color:#b0c4de;font-weight:700;}
+    .nav-right{display:flex;justify-content:flex-end;white-space:nowrap;}
+    .nav-home{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);text-decoration:none;}
+    .nav-home:hover{color:var(--green);}
+    .page{max-width:1200px;margin:0 auto;padding:36px 48px 80px;}
+    .eyebrow{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:6px;}
+    .page-title{font-size:clamp(22px,3vw,36px);font-weight:900;letter-spacing:-.03em;margin-bottom:8px;}
+    .page-sub{font-size:13px;color:var(--muted);line-height:1.6;max-width:660px;margin-bottom:28px;}
+    .run-row{display:flex;gap:10px;align-items:center;margin-bottom:16px;}
+    .run-btn{font-family:'Inter',sans-serif;font-size:13px;font-weight:700;background:var(--green);color:#fff;border:none;padding:10px 22px;border-radius:var(--radius);cursor:pointer;transition:all .15s;}
+    .run-btn:hover{background:#0f2d24;}
+    .run-btn:disabled{background:var(--border);color:var(--faint);cursor:not-allowed;}
+    .run-status{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--faint);}
+    .loading-bar{height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:28px;display:none;}
+    .loading-fill{height:100%;background:var(--orange);animation:load 1.8s ease-in-out infinite;}
+    @keyframes load{0%{width:0;margin-left:0}50%{width:60%;margin-left:20%}100%{width:0;margin-left:100%}}
+    /* Sections */
+    .section{margin-bottom:44px;}
+    .sec-hdr{display:flex;align-items:flex-start;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:2px solid var(--border);}
+    .sec-num{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:#fff;padding:4px 10px;border-radius:3px;white-space:nowrap;margin-top:3px;}
+    .sec-title{font-size:18px;font-weight:900;letter-spacing:-.02em;margin-bottom:3px;}
+    .sec-sub{font-size:13px;color:var(--muted);line-height:1.5;}
+    /* Explainer boxes */
+    .eb{border-radius:var(--radius);padding:16px 20px;margin-bottom:16px;border:1px solid;border-left:4px solid;}
+    .eb-blue{background:var(--blue-bg);border-color:#b0c4de;border-left-color:var(--blue);}
+    .eb-green{background:var(--green-bg);border-color:#c0d8cf;border-left-color:var(--green);}
+    .eb-gold{background:var(--gold-bg);border-color:#e8d08a;border-left-color:var(--gold);}
+    .eb-orange{background:#fef5ec;border-color:#f0c88a;border-left-color:var(--orange);}
+    .eb-red{background:var(--red-bg);border-color:#f0c8c4;border-left-color:var(--red);}
+    .eb-purple{background:#f5f0fa;border-color:#c8a8e0;border-left-color:var(--purple);}
+    .eb-label{font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;margin-bottom:6px;}
+    .eb-blue .eb-label{color:var(--blue);}.eb-green .eb-label{color:var(--green);}
+    .eb-gold .eb-label{color:var(--gold);}.eb-orange .eb-label{color:var(--orange);}
+    .eb-red .eb-label{color:var(--red);}.eb-purple .eb-label{color:var(--purple);}
+    .eb-title{font-size:13px;font-weight:800;margin-bottom:6px;}
+    .eb-text{font-size:13px;color:var(--muted);line-height:1.7;}
+    .eb-formula{font-family:'JetBrains Mono',monospace;font-size:12px;background:rgba(0,0,0,.04);border-radius:3px;padding:8px 12px;margin:8px 0;}
+    /* Stats */
+    .stats-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;}
+    .stat-chip{background:var(--off);border:1px solid var(--border);border-radius:var(--radius);padding:8px 14px;}
+    .sc-label{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-bottom:3px;}
+    .sc-val{font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:700;color:var(--green);}
+    .sc-val.r{color:var(--red);}.sc-val.b{color:var(--blue);}.sc-val.g{color:var(--gold);}.sc-val.o{color:var(--orange);}
+    /* Model comparison table */
+    .cmp-table{width:100%;border-collapse:collapse;font-family:'JetBrains Mono',monospace;font-size:12px;margin-bottom:16px;}
+    .cmp-table th{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);padding:8px 14px;text-align:left;border-bottom:2px solid var(--border);}
+    .cmp-table td{padding:9px 14px;border-bottom:1px solid var(--off);}
+    .cmp-table tr:last-child td{border-bottom:none;}
+    .cmp-xgb{color:var(--xgb);font-weight:700;}
+    .cmp-lgb{color:var(--lgb);font-weight:700;}
+    .cmp-ada{color:var(--ada);font-weight:700;}
+    /* Charts */
+    .chart-card{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:14px;}
+    .chart-ttl{font-size:13px;font-weight:800;letter-spacing:-.01em;margin-bottom:3px;}
+    .chart-guide{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-bottom:14px;line-height:1.6;}
+    .charts-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+    /* Feature importance bars */
+    .fi-row{display:flex;align-items:center;gap:12px;margin-bottom:9px;}
+    .fi-rank{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;color:var(--faint);width:20px;text-align:right;}
+    .fi-label{font-size:13px;font-weight:600;width:200px;}
+    .fi-bar-wrap{flex:1;background:var(--off);border-radius:3px;height:18px;overflow:hidden;}
+    .fi-bar{height:100%;border-radius:3px;transition:width .5s;}
+    .fi-val{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--faint);width:70px;}
+    /* HP heatmap */
+    .hp-grid-wrap{overflow-x:auto;}
+    .hp-grid{border-collapse:collapse;font-family:'JetBrains Mono',monospace;font-size:11px;}
+    .hp-grid th{padding:6px 12px;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);text-align:center;}
+    .hp-grid td{padding:8px 14px;text-align:center;border:1px solid var(--border);min-width:70px;}
+    /* Holdings */
+    .holdings-card{background:var(--bg);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:14px;}
+    .hc-grid{display:grid;grid-template-columns:1fr 1fr;}
+    .hc-hdr{padding:10px 16px;font-size:12px;font-weight:800;border-bottom:1px solid var(--border);}
+    .hc-long{background:var(--green-bg);color:var(--green);}
+    .hc-short{background:var(--red-bg);color:var(--red);border-left:1px solid var(--border);}
+    .h-col{padding:6px 0;}
+    .h-col:last-child{border-left:1px solid var(--border);}
+    .h-row{display:flex;align-items:center;justify-content:space-between;padding:5px 14px;font-size:12px;border-bottom:1px solid var(--off);}
+    .h-row:last-child{border-bottom:none;}
+    .h-name{font-weight:600;}.h-ret{font-family:'JetBrains Mono',monospace;font-size:11px;}
+    .h-ret.pos{color:var(--green);}.h-ret.neg{color:var(--red);}
+    /* AI */
+    .ai-strip{display:flex;align-items:center;gap:10px;background:var(--off);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;margin-bottom:16px;}
+    .ai-strip-label{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);flex:1;}
+    .ai-mini-btn{font-family:'JetBrains Mono',monospace;font-size:11px;background:var(--orange);color:#fff;border:none;padding:6px 14px;border-radius:999px;cursor:pointer;transition:all .15s;white-space:nowrap;}
+    .ai-mini-btn:hover{background:#c0621a;}
+    .ai-mini-btn:disabled{background:var(--border);color:var(--faint);cursor:not-allowed;}
+    .ai-output{font-size:13px;line-height:1.8;color:var(--text);padding:14px 0 4px;display:none;}
+    .ai-cursor{display:inline-block;width:2px;height:1em;background:var(--orange);margin-left:2px;animation:blink .7s ease-in-out infinite;vertical-align:text-bottom;}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+    @media(max-width:960px){
+      nav{padding:0 16px;}.nav-centre{display:none;}
+      .page{padding:20px 16px 60px;}
+      .charts-2{grid-template-columns:1fr;}
+      .hc-grid{grid-template-columns:1fr;}
+      .h-col:last-child,.hc-short{border-left:none;border-top:1px solid var(--border);}
+    }
+  </style>
+</head>
+<body>
+<nav>
+  <a class="nav-logo" href="/">Costelloe<span>Labs</span></a>
+  <div class="nav-rows">
+    <div class="nav-row">
+      <span class="nav-row-label">Apps</span>
+      <a class="nav-link" href="/dashboard">RTR</a>
+    <a class="nav-link" href="/yield-curve">Yield Curve</a>
+    <a class="nav-link" href="/vol-surface">Vol Surface</a>
+    <a class="nav-link" href="/factor-analyzer">Factor</a>
+    <a class="nav-link" href="/correlations">Correlations</a>
+    <a class="nav-link" href="/momentum">Momentum</a>
+    <a class="nav-link" href="/monte-carlo">Monte Carlo</a>
+    <a class="nav-link" href="/vol-targeting">Vol Target</a>
+    </div>
+    <div class="nav-row">
+      <span class="nav-row-label">ML</span>
+      <a class="nav-link ml" href="/time-series">Time Series</a>
+    <a class="nav-link ml" href="/bayesian-ml">Bayesian</a>
+    <a class="nav-link ml" href="/random-forest">Random Forest</a>
+    <a class="nav-link ml active" href="/boosting">Boosting</a>
+    <a class="nav-link ml" href="/unsupervised">Unsupervised</a>
+    <a class="nav-link ml" href="/autoencoders">Autoencoders</a>
+    <a class="nav-link ml" href="/gans">GANs</a>
+    </div>
+  </div>
+  <div class="nav-right"><a class="nav-home" href="/">← All Apps</a></div>
+</nav>
+
+<div class="page">
+  <div class="eyebrow">// ML-04 — Boosting</div>
+  <h1 class="page-title">Boosting Your Trading Strategy</h1>
+  <p class="page-sub">XGBoost, LightGBM and AdaBoost applied to a long/short US sector ETF strategy. Seven features including VIX and yield curve slope. SHAP values for explainability, hyperparameter sensitivity analysis, and full model comparison.</p>
+
+  <div class="run-row">
+    <button class="run-btn" id="run-btn" onclick="runBoosting()">▶ Run Boosting Models</button>
+    <div class="run-status" id="run-status">3 models × walk-forward × SHAP — ~30 seconds</div>
+  </div>
+  <div class="loading-bar" id="loading-bar"><div class="loading-fill"></div></div>
+
+  <div id="results" style="display:none">
+
+  <!-- ═══════════════════════════════════ -->
+  <!-- SECTION 1: WHAT IS BOOSTING        -->
+  <!-- ═══════════════════════════════════ -->
+  <div class="section">
+    <div class="sec-hdr">
+      <span class="sec-num" style="background:var(--orange)">Concept</span>
+      <div>
+        <div class="sec-title">Boosting vs Bagging — Sequential vs Parallel Ensembles</div>
+        <div class="sec-sub">Why boosting corrects its own mistakes · gradient descent in function space</div>
+      </div>
+    </div>
+
+    <div class="eb eb-blue">
+      <div class="eb-label">// Bagging (Random Forest) vs Boosting</div>
+      <div class="eb-title">Random forests train trees in parallel and average. Boosting trains trees sequentially, each fixing the last one's mistakes.</div>
+      <p class="eb-text">In a random forest, each tree is trained independently on a bootstrap sample and the predictions are averaged. The ensemble works because uncorrelated errors cancel out. <strong>Boosting is fundamentally different</strong>: trees are added one at a time, and each new tree specifically targets the <em>residuals</em> (errors) of the current ensemble. The ensemble improves iteratively.</p>
+      <div class="eb-formula">F_m(x) = F_{m-1}(x) + η · h_m(x)<br/>where h_m is trained on the residuals of F_{m-1}</div>
+      <p class="eb-text">This sequential approach means boosting can achieve lower bias than random forests — it keeps fitting until the residuals are small. The risk is <strong>overfitting</strong>: without regularisation, boosting will eventually memorise the training data. This is why learning rate, tree depth and regularisation terms are critical.</p>
+    </div>
+
+    <div class="eb eb-green">
+      <div class="eb-label">// XGBoost — the dominant algorithm</div>
+      <div class="eb-title">XGBoost adds regularisation, column subsampling and a second-order Taylor expansion to standard GBM</div>
+      <p class="eb-text">Standard gradient boosting (sklearn's GradientBoostingRegressor) fits each tree on the first-order gradient of the loss. <strong>XGBoost uses both first and second order derivatives</strong> (Newton's method in function space), which gives more accurate step sizes. It also adds L1 and L2 regularisation on leaf weights, which prevents individual leaves from becoming too extreme.</p>
+      <p class="eb-text" style="margin-top:8px"><strong>Column subsampling</strong> (colsample_bytree) randomly drops features at each tree — similar to the random feature selection in random forests. This reduces correlation between trees and improves generalisation. Combined with row subsampling (subsample), XGBoost introduces enough randomness to avoid overfitting while keeping the sequential correction property.</p>
+    </div>
+
+    <div class="eb eb-gold">
+      <div class="eb-label">// LightGBM — histogram-based for speed</div>
+      <div class="eb-title">LightGBM bins continuous features into histograms — 10-100x faster than XGBoost on large datasets</div>
+      <p class="eb-text">Instead of evaluating every possible split point (as XGBoost does), LightGBM first bins each continuous feature into 255 discrete buckets. Split finding then operates on the histogram — O(255) instead of O(n). On large datasets this is dramatically faster with almost no loss in accuracy.</p>
+      <p class="eb-text" style="margin-top:8px">LightGBM also uses <strong>leaf-wise growth</strong> (grow the leaf with the highest loss reduction at each step) rather than level-wise growth (grow all leaves at the same depth). This can produce deeper, more asymmetric trees that fit complex patterns — but needs <code>num_leaves</code> to be capped to avoid overfitting.</p>
+    </div>
+
+    <div class="eb eb-red">
+      <div class="eb-label">// AdaBoost — the original boosting algorithm</div>
+      <div class="eb-title">AdaBoost reweights training samples — misclassified samples get more weight in the next round</div>
+      <p class="eb-text">AdaBoost (Freund & Schapire, 1997) was the first practical boosting algorithm. Instead of fitting residuals, it maintains a <strong>weight distribution over training samples</strong>. After each tree, samples the current model got wrong are upweighted — the next tree focuses on the hard cases. Final prediction is a weighted vote of all trees.</p>
+      <p class="eb-text" style="margin-top:8px">For regression (our use case), AdaBoost uses the squared error loss. It tends to be more sensitive to outliers than XGBoost/LightGBM because extreme residuals get extreme sample weights. In financial data with fat-tailed returns, this can hurt performance — making it a useful baseline to compare against the more sophisticated methods.</p>
+    </div>
+
+    <div class="stats-row" id="overview-stats"></div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude to explain the key differences between the three boosting approaches</div>
+      <button class="ai-mini-btn" id="ai-overview-btn" onclick="askClaude('overview')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-overview-out"></div>
+  </div>
+
+  <!-- ═══════════════════════════════════ -->
+  <!-- SECTION 2: FEATURES                -->
+  <!-- ═══════════════════════════════════ -->
+  <div class="section">
+    <div class="sec-hdr">
+      <span class="sec-num" style="background:var(--blue)">Features</span>
+      <div>
+        <div class="sec-title">7 Features — Price Momentum + Macro Context</div>
+        <div class="sec-sub">5 cross-sectional features + VIX level + yield curve slope</div>
+      </div>
+    </div>
+
+    <div class="eb eb-purple">
+      <div class="eb-label">// Why add macro features?</div>
+      <div class="eb-title">The same momentum signal means something different in a crisis vs a bull market</div>
+      <p class="eb-text">Cross-sectional features (momentum, vol, volume) describe each sector relative to others. But the <strong>macro environment</strong> determines whether those signals are reliable. A high-momentum sector in a low-VIX bull market should be treated differently from the same momentum signal in a 40-VIX crisis — in the latter, yesterday's winner often reverses sharply.</p>
+      <p class="eb-text" style="margin-top:8px">The <strong>yield curve slope</strong> (10y minus 2y yield) captures the credit cycle. A steep curve favours cyclicals (energy, financials, industrials). A flat or inverted curve historically precedes recessions and favours defensives (utilities, staples, healthcare). Boosting models can learn these non-linear interactions: "high momentum AND steep curve → overweight cyclicals."</p>
+    </div>
+
+    <!-- SHAP chart -->
+    <div class="chart-card">
+      <div class="chart-ttl">SHAP Feature Importance — XGBoost</div>
+      <div class="chart-guide">
+        SHAP (SHapley Additive exPlanations) measures each feature's average absolute contribution to the model's output.
+        Unlike permutation importance, SHAP is <strong>model-specific</strong> — it uses the tree structure directly to compute exact attributions.
+        <strong>Taller bar</strong> = more of the prediction variance explained by this feature.
+        If VIX or yield slope rank highly, macro context is genuinely informative for sector rotation.
+      </div>
+      <div id="shap-bars" style="padding:8px 0 4px"></div>
+    </div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude to explain what SHAP values are and interpret the feature rankings</div>
+      <button class="ai-mini-btn" id="ai-shap-btn" onclick="askClaude('shap')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-shap-out"></div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude: why does adding VIX and yield slope improve the model?</div>
+      <button class="ai-mini-btn" id="ai-macro-btn" onclick="askClaude('macro')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-macro-out"></div>
+  </div>
+
+  <!-- ═══════════════════════════════════ -->
+  <!-- SECTION 3: HYPERPARAMETER TUNING   -->
+  <!-- ═══════════════════════════════════ -->
+  <div class="section">
+    <div class="sec-hdr">
+      <span class="sec-num" style="background:var(--purple)">Hyperparameters</span>
+      <div>
+        <div class="sec-title">Learning Rate × n_Estimators — Sensitivity Analysis</div>
+        <div class="sec-sub">How the two most important hyperparameters trade off against each other</div>
+      </div>
+    </div>
+
+    <div class="eb eb-orange">
+      <div class="eb-label">// The learning rate / n_estimators tradeoff</div>
+      <div class="eb-title">Small learning rate needs more trees but generalises better — the fundamental tradeoff in boosting</div>
+      <p class="eb-text">The learning rate η scales how much each tree contributes to the ensemble. A <strong>large learning rate</strong> (0.2+) means each tree makes big corrections — you need fewer trees but risk overshooting and oscillating around the minimum. A <strong>small learning rate</strong> (0.01-0.05) takes small careful steps — you need more trees (higher computational cost) but the path to the minimum is smoother and less likely to overfit.</p>
+      <div class="eb-formula">Best practice: set η = 0.01-0.05, then tune n_estimators with early stopping</div>
+      <p class="eb-text">In financial backtesting, <strong>early stopping on a validation set</strong> is critical — but the validation set must be a future time period, not a random sample (which would introduce lookahead bias). The heatmap below shows Sharpe ratios across the learning rate × n_estimators grid.</p>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-ttl">Hyperparameter Grid — Sharpe Ratio (XGBoost)</div>
+      <div class="chart-guide">
+        Each cell = annualised Sharpe ratio on a held-out 12-month test set.
+        Rows = learning rate · Columns = number of estimators.
+        <strong>Green = higher Sharpe · Red = lower Sharpe.</strong>
+        Look for the stable high-Sharpe region — not just the single best cell (which may be noise).
+        If the best results cluster at small lr + many trees, that confirms the regularisation story.
+      </div>
+      <div class="hp-grid-wrap" id="hp-grid-container"></div>
+    </div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude: how should you tune boosting hyperparameters for financial time series?</div>
+      <button class="ai-mini-btn" id="ai-hparam-btn" onclick="askClaude('hparam')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-hparam-out"></div>
+  </div>
+
+  <!-- ═══════════════════════════════════ -->
+  <!-- SECTION 4: MODEL COMPARISON        -->
+  <!-- ═══════════════════════════════════ -->
+  <div class="section">
+    <div class="sec-hdr">
+      <span class="sec-num" style="background:var(--green)">Results</span>
+      <div>
+        <div class="sec-title">Model Comparison — Equity Curves &amp; Performance</div>
+        <div class="sec-sub">XGBoost vs LightGBM vs AdaBoost vs SPY benchmark · walk-forward backtest</div>
+      </div>
+    </div>
+
+    <!-- Comparison table -->
+    <table class="cmp-table" id="cmp-table">
+      <thead>
+        <tr>
+          <th>Model</th><th>CAGR</th><th>Ann Vol</th><th>Sharpe</th>
+          <th>Sortino</th><th>Max DD</th><th>Hit Rate</th>
+        </tr>
+      </thead>
+      <tbody id="cmp-body"></tbody>
+    </table>
+
+    <div class="charts-2">
+      <div class="chart-card">
+        <div class="chart-ttl">Equity Curves — All Models vs Benchmark</div>
+        <div class="chart-guide">
+          <strong style="color:var(--xgb)">■ XGBoost</strong> ·
+          <strong style="color:var(--lgb)">■ LightGBM</strong> ·
+          <strong style="color:var(--ada)">■ AdaBoost</strong> ·
+          <strong style="color:#999">-- SPY</strong> ·
+          All indexed to 100. Gap above benchmark = alpha generation.
+          Models with similar curves share signal — divergence reveals where each algorithm's strengths differ.
+        </div>
+        <canvas id="equity-chart" style="height:280px"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-ttl">Signal Strength Over Time — XGBoost Predicted Return Spread</div>
+        <div class="chart-guide">
+          Predicted return spread = avg predicted return of longs minus avg of shorts.
+          <strong>High values</strong> = model is confident (wide separation between top and bottom ranks).
+          <strong>Near zero</strong> = model sees little differentiation between sectors — signal is weak.
+          Compare signal strength to actual strategy returns — do high-confidence periods outperform?
+        </div>
+        <canvas id="signal-chart" style="height:280px"></canvas>
+      </div>
+    </div>
+
+    <!-- Last rebalance holdings (XGBoost) -->
+    <div style="margin-bottom:8px;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)">// XGBoost — most recent rebalance</div>
+    <div class="holdings-card">
+      <div class="hc-grid">
+        <div class="hc-hdr hc-long">▲ Long — top predicted return</div>
+        <div class="hc-hdr hc-short">▼ Short — bottom predicted return</div>
+      </div>
+      <div class="hc-grid">
+        <div class="h-col" id="longs-col"></div>
+        <div class="h-col" id="shorts-col"></div>
+      </div>
+    </div>
+  </div>
+
+  </div><!-- /results -->
+</div>
+
+<script>
+let R = null;
+let charts = {};
+const SHAP_COLOURS = ['#e67e22','#e67e22','#e67e22','#c8a060','#aaa','#666','#888'];
+
+async function runBoosting() {
+  const btn=document.getElementById('run-btn'), status=document.getElementById('run-status');
+  const bar=document.getElementById('loading-bar');
+  btn.disabled=true; btn.textContent='⏳ Training boosting models...';
+  status.textContent='XGBoost + LightGBM + AdaBoost + SHAP + HP grid — ~30 seconds...';
+  bar.style.display='block';
+  try {
+    const controller=new AbortController();
+    const tid=setTimeout(()=>controller.abort(), 180000);
+    const res  = await fetch('/api/boosting/run',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:controller.signal});
+    clearTimeout(tid);
+    const json = await res.json();
+    if (json.error) throw new Error(json.error);
+    R = json;
+    renderAll();
+    status.textContent=`Done · ${R.run_date} · ${R.n_months} backtest months`;
+    btn.disabled=false; btn.textContent='↺ Re-run';
+  } catch(e) {
+    const msg=e.name==='AbortError'?'Timed out — try re-running':'Error: '+e.message;
+    status.textContent=msg; status.style.color='var(--red)';
+    btn.disabled=false; btn.textContent='▶ Run Boosting Models';
+  }
+  bar.style.display='none';
+}
+
+function renderAll() {
+  document.getElementById('results').style.display='block';
+  renderOverviewStats();
+  renderSHAP();
+  renderHPGrid();
+  renderComparison();
+  renderEquity();
+  renderSignal();
+  renderHoldings();
+}
+
+function renderOverviewStats() {
+  const keys=['xgboost','lightgbm','adaboost'];
+  const labels={xgboost:'XGBoost',lightgbm:'LightGBM',adaboost:'AdaBoost'};
+  const cols={xgboost:'',lightgbm:'g',adaboost:'r'};
+  document.getElementById('overview-stats').innerHTML = keys.map(k=>{
+    const m=R.models[k]?.metrics||{};
+    return `<div class="stat-chip">
+      <div class="sc-label">${labels[k]} Sharpe</div>
+      <div class="sc-val ${cols[k]}">${m.sharpe||0}</div>
+    </div>`;
+  }).concat([
+    `<div class="stat-chip"><div class="sc-label">SPY Sharpe</div><div class="sc-val b">${R.models.xgboost?.bench_m?.sharpe||0}</div></div>`,
+    `<div class="stat-chip"><div class="sc-label">Best CAGR</div><div class="sc-val">${Math.max(...keys.map(k=>R.models[k]?.metrics?.cagr||0)).toFixed(1)}%</div></div>`,
+  ]).join('');
+}
+
+function renderSHAP() {
+  const shap = R.shap;
+  if (!shap || !shap.length) {
+    document.getElementById('shap-bars').innerHTML = '<p style="color:var(--faint);font-size:13px">SHAP not available.</p>';
+    return;
+  }
+  const maxVal = Math.max(...shap.map(f=>Math.abs(f.shap||0)))||1;
+  document.getElementById('shap-bars').innerHTML = shap.map((f,i)=>{
+    const w = Math.max(2,(Math.abs(f.shap||0)/maxVal*100)).toFixed(1);
+    const col = SHAP_COLOURS[Math.min(i,SHAP_COLOURS.length-1)];
+    return `<div class="fi-row">
+      <div class="fi-rank">${i+1}</div>
+      <div class="fi-label">${f.label}</div>
+      <div class="fi-bar-wrap"><div class="fi-bar" style="width:${w}%;background:${col}"></div></div>
+      <div class="fi-val">${(f.shap||0).toFixed(5)}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderHPGrid() {
+  const hp = R.hp_grid;
+  if (!hp) { document.getElementById('hp-grid-container').innerHTML='<p style="color:var(--faint);font-size:13px">Grid not available.</p>'; return; }
+  const {lr_vals, n_vals, grid} = hp;
+  // Colour scale: find min/max sharpe
+  const allVals = grid.flat().filter(v=>v!==null);
+  const mn = Math.min(...allVals), mx = Math.max(...allVals);
+  const colour = (v) => {
+    if (v===null) return '#f5f5f5';
+    const t = (v-mn)/(mx-mn||1);
+    const r = Math.round(192*(1-t)+26*t);
+    const g = Math.round(57*(1-t)+74*t);
+    const b = Math.round(43*(1-t)+58*t);
+    return `rgb(${r},${g},${b})`;
+  };
+  const textCol = (v) => v!==null && (v-mn)/(mx-mn||1)>0.5 ? '#fff' : '#333';
+  let html = '<table class="hp-grid"><thead><tr><th>LR \\ n_trees</th>';
+  n_vals.forEach(n=>{ html+=`<th>${n}</th>`; });
+  html += '</tr></thead><tbody>';
+  grid.forEach((row,ri)=>{
+    html+=`<tr><td style="font-weight:700;color:var(--faint)">${lr_vals[ri]}</td>`;
+    row.forEach(v=>{
+      const bg=colour(v); const tc=textCol(v);
+      html+=`<td style="background:${bg};color:${tc};font-weight:600">${v!==null?v.toFixed(2):'—'}</td>`;
+    });
+    html+='</tr>';
+  });
+  html+='</tbody></table>';
+  document.getElementById('hp-grid-container').innerHTML=html;
+}
+
+function renderComparison() {
+  const keys=['xgboost','lightgbm','adaboost'];
+  const labels={xgboost:'XGBoost',lightgbm:'LightGBM',adaboost:'AdaBoost'};
+  const cls={xgboost:'cmp-xgb',lightgbm:'cmp-lgb',adaboost:'cmp-ada'};
+  const cols={xgboost:'var(--xgb)',lightgbm:'var(--lgb)',adaboost:'var(--ada)'};
+  const bm = R.models.xgboost?.bench_m||{};
+  const metrics = ['cagr','ann_vol','sharpe','sortino','max_drawdown','hit_rate'];
+  const fmts    = ['%','%','','','%','%'];
+
+  let html = keys.map(k=>{
+    const m=R.models[k]?.metrics||{};
+    return `<tr><td style="font-weight:800;color:${cols[k]}">${labels[k]}</td>`+
+      metrics.map((mt,i)=>`<td class="${cls[k]}">${m[mt]??'—'}${fmts[i]}</td>`).join('')+`</tr>`;
+  }).join('');
+  html += `<tr style="border-top:2px solid var(--border)"><td style="font-weight:700;color:var(--faint)">SPY (B&H)</td>`+
+    metrics.map((mt,i)=>`<td style="color:var(--faint)">${bm[mt]??'—'}${fmts[i]}</td>`).join('')+`</tr>`;
+  document.getElementById('cmp-body').innerHTML=html;
+}
+
+function renderEquity() {
+  destroyChart('equity');
+  const keys=['xgboost','lightgbm','adaboost'];
+  const labels={xgboost:'XGBoost',lightgbm:'LightGBM',adaboost:'AdaBoost'};
+  const colours={xgboost:'#1a4a3a',lightgbm:'#b8960c',adaboost:'#c0392b'};
+  const widths={xgboost:2.5,lightgbm:2,adaboost:2};
+  const dashes={xgboost:[],lightgbm:[],adaboost:[3,3]};
+
+  const dates = R.models.xgboost?.dates||[];
+  const datasets = keys.map(k=>({
+    label:labels[k], data:R.models[k]?.curve||[],
+    borderColor:colours[k], borderWidth:widths[k], pointRadius:0,
+    fill:false, tension:0.2, borderDash:dashes[k],
+  }));
+  datasets.push({
+    label:'SPY B&H', data:R.models.xgboost?.bench_curve||[],
+    borderColor:'#bbb', borderWidth:1.5, borderDash:[4,3],
+    pointRadius:0, fill:false, tension:0.2,
+  });
+
+  charts['equity']=new Chart(document.getElementById('equity-chart'),{type:'line',
+    data:{labels:dates, datasets},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y?.toFixed(1)}`}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+          title:{display:true,text:'Indexed (100 = start)',color:'#999',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+function renderSignal() {
+  destroyChart('signal');
+  const ss   = R.models.xgboost?.signal||[];
+  const dates= R.models.xgboost?.dates||[];
+  const strat= R.models.xgboost?.curve||[];
+  charts['signal']=new Chart(document.getElementById('signal-chart'),{type:'line',
+    data:{labels:dates,datasets:[
+      {label:'Signal strength',data:ss,borderColor:'#1a4a3a',backgroundColor:'rgba(26,74,58,0.07)',borderWidth:2,pointRadius:0,fill:true,tension:0.3,yAxisID:'y'},
+      {label:'Strategy P&L',data:strat,borderColor:'#b8960c',borderWidth:1.5,borderDash:[4,3],pointRadius:0,fill:false,tension:0.2,yAxisID:'y2'},
+    ]},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>c.yAxisID==='y'?`  Signal: ${c.parsed.y?.toFixed(4)}`:`  Strategy: ${c.parsed.y?.toFixed(1)}`}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+        y:{position:'left',grid:{color:'#f5f5f5'},ticks:{color:'#1a4a3a',font:{family:'JetBrains Mono',size:10}},
+          title:{display:true,text:'Predicted Spread',color:'#1a4a3a',font:{family:'JetBrains Mono',size:10}}},
+        y2:{position:'right',grid:{display:false},ticks:{color:'#b8960c',font:{family:'JetBrains Mono',size:10}},
+          title:{display:true,text:'Indexed P&L',color:'#b8960c',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+function renderHoldings() {
+  const hh = R.models.xgboost?.holdings||[];
+  if (!hh.length) return;
+  const last = hh[hh.length-1];
+  document.getElementById('longs-col').innerHTML=(last.longs||[]).map(s=>`
+    <div class="h-row">
+      <div><div class="h-name">${s.ticker}</div><div style="font-size:11px;color:var(--faint)">${s.name}</div></div>
+      <div class="h-ret ${s.return>=0?'pos':'neg'}">${s.return>=0?'+':''}${s.return}%</div>
+    </div>`).join('');
+  document.getElementById('shorts-col').innerHTML=(last.shorts||[]).map(s=>`
+    <div class="h-row">
+      <div><div class="h-name">${s.ticker}</div><div style="font-size:11px;color:var(--faint)">${s.name}</div></div>
+      <div class="h-ret ${s.return>=0?'pos':'neg'}">${s.return>=0?'+':''}${s.return}%</div>
+    </div>`).join('');
+}
+
+function destroyChart(id){if(charts[id]){charts[id].destroy();delete charts[id];}}
+
+function askClaude(section) {
+  if(!R) return;
+  const ids={overview:'ai-overview',shap:'ai-shap',macro:'ai-macro',hparam:'ai-hparam'};
+  const id=ids[section];
+  const btn=document.getElementById(id+'-btn'), out=document.getElementById(id+'-out');
+  btn.disabled=true; btn.textContent='Writing...';
+  out.style.display='block'; out.innerHTML='<span class="ai-cursor"></span>';
+  let text='';
+  fetch('/api/boosting/explain',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({section,result:R})
+  }).then(res=>{
+    const reader=res.body.getReader(),dec=new TextDecoder();
+    function pump(){reader.read().then(({done,value})=>{
+      if(done) return;
+      dec.decode(value).split('\n').forEach(line=>{
+        if(!line.startsWith('data: ')) return;
+        const chunk=line.slice(6);
+        if(chunk==='[DONE]'){btn.disabled=false;btn.textContent='↺ Ask Again';const c=out.querySelector('.ai-cursor');if(c)c.remove();return;}
+        if(chunk.startsWith('[ERROR]')){out.innerHTML=`<span style="color:var(--red)">${chunk.replace('[ERROR] ','')}</span>`;btn.disabled=false;btn.textContent='Ask Claude →';return;}
+        text+=chunk.replace(/\|\|/g,'\n');
+        out.innerHTML=text.split('\n\n').filter(p=>p.trim()).map(p=>`<p style="margin-bottom:10px">${p.replace(/\n/g,'<br>')}</p>`).join('')+'<span class="ai-cursor"></span>';
+      });
+      pump();
+    });}
+    pump();
+  }).catch(e=>{out.innerHTML=`<span style="color:var(--red)">Error: ${e.message}</span>`;btn.disabled=false;btn.textContent='Ask Claude →';});
+}
+</script>
+</body>
+</html>

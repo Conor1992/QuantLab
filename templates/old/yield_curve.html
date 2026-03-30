@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Yield Curve Simulator — CostelloeLabs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --green:#1a4a3a; --green-bg:#e8f0ed; --gold:#b8960c; --gold-bg:#fdf6e3;
+      --red:#c0392b; --red-bg:#fdf0ee; --blue:#1a3a6b; --blue-bg:#e8edf5;
+      --text:#111; --muted:#555; --faint:#999; --border:#e0e0e0;
+      --bg:#fff; --off:#f7f7f5; --radius:6px;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); }
+    nav { display:flex; align-items:center; justify-content:space-between; padding:0 48px; height:64px; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:100; background:var(--bg); }
+    .nav-logo { font-weight:800; font-size:18px; color:var(--green); text-decoration:none; }
+    .nav-logo span { color:var(--gold); }
+    .nav-links { display:flex; gap:4px; }
+    .nav-link { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted); text-decoration:none; padding:6px 12px; border-radius:var(--radius); transition:all .15s; border:1px solid transparent; }
+    .nav-link:hover { color:var(--green); background:var(--green-bg); }
+    .nav-link.active { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; font-weight:600; }
+    .nav-link.faint { color:var(--faint); cursor:default; }
+    .nav-link.faint:hover { background:none; color:var(--faint); }
+    .nav-back { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--faint); text-decoration:none; transition:color .15s; margin-left:12px; padding-left:12px; border-left:1px solid var(--border); }
+    .nav-back:hover { color:var(--green); }
+    .page { max-width:1200px; margin:0 auto; padding:40px 48px 80px; }
+    .eyebrow { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); margin-bottom:8px; }
+    .page-title { font-size:clamp(26px,3.5vw,42px); font-weight:900; letter-spacing:-.03em; margin-bottom:8px; }
+    .page-sub { font-size:14px; color:var(--muted); line-height:1.6; max-width:580px; margin-bottom:32px; }
+    .section-label { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--faint); margin-bottom:8px; }
+
+    /* ── Metrics ── */
+    .metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:1px; background:var(--border); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin-bottom:20px; }
+    .metric { background:var(--bg); padding:14px 16px; }
+    .metric-label { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); margin-bottom:4px; }
+    .metric-row { display:flex; align-items:baseline; gap:10px; }
+    .metric-value { font-size:20px; font-weight:800; letter-spacing:-.02em; color:var(--green); }
+    .metric-value.neg { color:var(--red); }
+    .metric-compare { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--faint); }
+    .metric-compare.up { color:var(--green); }
+    .metric-compare.down { color:var(--red); }
+    .metric-sub { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-top:2px; }
+
+    /* ── Main grid ── */
+    .main-grid { display:grid; grid-template-columns:1fr 300px; gap:16px; margin-bottom:16px; }
+    .chart-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:22px; position:relative; }
+    .chart-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:16px; }
+    .chart-title { font-size:15px; font-weight:800; letter-spacing:-.01em; }
+    .chart-date { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--faint); margin-top:3px; }
+    .chart-overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--faint); border-radius:10px; background:var(--bg); }
+    .spreads { display:flex; gap:8px; flex-wrap:wrap; }
+    .spread-chip { font-family:'JetBrains Mono',monospace; font-size:10px; padding:4px 10px; border-radius:999px; border:1.5px solid; }
+    .spread-chip.inv { color:var(--red); border-color:#f0c8c4; background:var(--red-bg); }
+    .spread-chip.pos { color:var(--green); border-color:#c0d8cf; background:var(--green-bg); }
+    .spread-chip.flat { color:var(--gold); border-color:#e8d08a; background:var(--gold-bg); }
+
+    /* ── Controls ── */
+    .controls { background:var(--off); border:1px solid var(--border); border-radius:10px; padding:18px; display:flex; flex-direction:column; gap:16px; }
+    .controls-title { font-size:14px; font-weight:800; letter-spacing:-.01em; }
+    .controls-sub { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-top:2px; }
+    .slider-group { display:flex; flex-direction:column; gap:6px; }
+    .slider-label { display:flex; justify-content:space-between; align-items:center; }
+    .slider-name { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; letter-spacing:.04em; }
+    .slider-val { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--green); font-weight:500; min-width:52px; text-align:right; }
+    .slider-desc { font-size:11px; color:var(--faint); line-height:1.4; }
+    input[type=range] { width:100%; height:4px; border-radius:2px; background:var(--border); outline:none; cursor:pointer; -webkit-appearance:none; }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:14px; height:14px; border-radius:50%; background:var(--green); cursor:pointer; border:2px solid #fff; box-shadow:0 0 0 1px var(--border); }
+    .reset-btn { font-family:'JetBrains Mono',monospace; font-size:11px; background:none; border:1.5px solid var(--border); color:var(--muted); padding:8px; border-radius:var(--radius); cursor:pointer; transition:all .15s; width:100%; }
+    .reset-btn:hover { border-color:var(--green); color:var(--green); }
+
+    /* ── Hover tooltip table ── */
+    .hover-table { background:var(--off); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin-top:12px; display:none; }
+    .hover-table.visible { display:block; }
+    .hover-table-header { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); padding:8px 12px; border-bottom:1px solid var(--border); background:var(--bg); display:flex; gap:0; }
+    .hover-table-header span { flex:1; }
+    .hover-row { display:flex; padding:6px 12px; border-bottom:1px solid var(--border); font-family:'JetBrains Mono',monospace; font-size:12px; }
+    .hover-row:last-child { border-bottom:none; }
+    .hover-row span { flex:1; }
+    .hover-row .pos { color:var(--green); }
+    .hover-row .neg { color:var(--red); }
+
+    /* ── Date section ── */
+    .date-section { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:18px; margin-bottom:16px; }
+    .date-controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+    .date-input { font-family:'JetBrains Mono',monospace; font-size:12px; background:var(--off); border:1.5px solid var(--border); border-radius:var(--radius); padding:7px 10px; color:var(--text); outline:none; transition:border-color .15s; }
+    .date-input:focus { border-color:var(--green); }
+    .date-btn { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; background:var(--green); color:#fff; border:none; padding:8px 14px; border-radius:var(--radius); cursor:pointer; transition:all .15s; }
+    .date-btn:hover { background:#0f2d24; }
+    .preset-btn { font-family:'JetBrains Mono',monospace; font-size:10px; background:var(--off); border:1px solid var(--border); color:var(--muted); padding:6px 10px; border-radius:var(--radius); cursor:pointer; transition:all .15s; }
+    .preset-btn:hover { border-color:var(--green); color:var(--green); }
+
+    /* ── Comparison metrics ── */
+    .compare-metrics { display:none; background:var(--off); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin-top:12px; }
+    .compare-metrics.visible { display:block; }
+    .cm-header { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); padding:8px 14px; background:var(--bg); border-bottom:1px solid var(--border); display:grid; grid-template-columns:120px 1fr 1fr 1fr; gap:8px; }
+    .cm-row { display:grid; grid-template-columns:120px 1fr 1fr 1fr; gap:8px; padding:7px 14px; border-bottom:1px solid var(--border); font-family:'JetBrains Mono',monospace; font-size:12px; }
+    .cm-row:last-child { border-bottom:none; }
+    .cm-row .label { color:var(--muted); font-size:11px; }
+    .cm-row .change-pos { color:var(--green); }
+    .cm-row .change-neg { color:var(--red); }
+
+    /* ── History chart ── */
+    .history-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:22px; margin-bottom:16px; }
+
+    /* ── AI sections ── */
+    .ai-section { border:1.5px solid var(--border); border-radius:10px; overflow:hidden; margin-bottom:16px; }
+    .ai-header { display:flex; align-items:center; justify-content:space-between; padding:16px 22px; border-bottom:1px solid var(--border); background:var(--off); flex-wrap:wrap; gap:10px; }
+    .ai-header-left { display:flex; flex-direction:column; gap:2px; }
+    .ai-btn { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:500; background:var(--green); color:#fff; border:none; padding:9px 18px; border-radius:999px; cursor:pointer; transition:all .15s; white-space:nowrap; }
+    .ai-btn:hover { background:#0f2d24; }
+    .ai-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+    .ai-btn.gold { background:var(--gold); }
+    .ai-btn.gold:hover { background:#9a7d0a; }
+    .ai-output { padding:22px; font-size:14px; line-height:1.8; color:var(--text); min-height:80px; }
+    .ai-placeholder { color:var(--faint); font-style:italic; font-size:13px; }
+    .ai-cursor { display:inline-block; width:2px; height:1em; background:var(--green); margin-left:2px; animation:blink .7s ease-in-out infinite; vertical-align:text-bottom; }
+    .ai-saved-badge { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-top:12px; padding-top:10px; border-top:1px solid var(--border); }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+    @media(max-width:960px){
+      nav { padding:0 20px; }
+      .page { padding:24px 20px 60px; }
+      .main-grid { grid-template-columns:1fr; }
+      .metrics { grid-template-columns:repeat(2,1fr); }
+      .nav-links { display:none; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">Costelloe<span>Labs</span></a>
+  <div class="nav-links">
+    <a class="nav-link" href="/dashboard">Real Time Reactions</a>
+    <a class="nav-link active" href="/yield-curve">Yield Curve</a>
+    <a class="nav-link faint">Vol Surface</a>
+    <a class="nav-link faint">Factor Analyzer</a>
+    <a class="nav-link faint">Correlations</a>
+  </div>
+  <a class="nav-back" href="/">← All Apps</a>
+</nav>
+
+<div class="page">
+
+  <div class="eyebrow">// 02 — Fixed Income</div>
+  <h1 class="page-title">Yield Curve Deformation Simulator</h1>
+  <p class="page-sub">Simulate steepening, flattening, twists and butterflies on the live US Treasury curve. Duration, DV01 and convexity update live. Hover the chart to see all yields. Claude explains what the shape means.</p>
+
+  <!-- Metrics -->
+  <div class="metrics">
+    <div class="metric">
+      <div class="metric-label">Modified Duration</div>
+      <div class="metric-row">
+        <div class="metric-value" id="m-duration">—</div>
+        <div class="metric-compare" id="mc-duration"></div>
+      </div>
+      <div class="metric-sub">years (10Y par bond)</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">DV01</div>
+      <div class="metric-row">
+        <div class="metric-value" id="m-dv01">—</div>
+        <div class="metric-compare" id="mc-dv01"></div>
+      </div>
+      <div class="metric-sub">$ per $1M notional</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Convexity</div>
+      <div class="metric-row">
+        <div class="metric-value" id="m-convexity">—</div>
+        <div class="metric-compare" id="mc-convexity"></div>
+      </div>
+      <div class="metric-sub">10Y par bond</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">2s10s Spread</div>
+      <div class="metric-row">
+        <div class="metric-value" id="m-spread">—</div>
+        <div class="metric-compare" id="mc-spread"></div>
+      </div>
+      <div class="metric-sub">basis points</div>
+    </div>
+  </div>
+
+  <!-- Main grid -->
+  <div class="main-grid">
+    <div>
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">US Treasury Yield Curve</div>
+            <div class="chart-date" id="curve-date">Loading...</div>
+          </div>
+          <div class="spreads" id="spreads-strip"></div>
+        </div>
+        <div class="chart-overlay" id="curve-overlay">Loading yield data...</div>
+        <canvas id="curve-chart" style="display:none"></canvas>
+      </div>
+
+      <!-- Hover data table — shows all tenor yields at hover point -->
+      <div class="hover-table" id="hover-table">
+        <div class="hover-table-header">
+          <span>Tenor</span>
+          <span>Live curve</span>
+          <span id="ht-compare-header" style="display:none">Comparison</span>
+          <span id="ht-diff-header" style="display:none">Diff</span>
+        </div>
+        <div id="hover-table-body"></div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <div>
+        <div class="controls-title">Deformation Controls</div>
+        <div class="controls-sub">Shift in basis points (bps)</div>
+      </div>
+      <div class="slider-group">
+        <div class="slider-label"><span class="slider-name">Steepener</span><span class="slider-val" id="val-steepen">0 bps</span></div>
+        <input type="range" id="sl-steepen" min="-200" max="200" value="0" oninput="onSlider()"/>
+        <div class="slider-desc">Short end down, long end up. Bear = growth/inflation. Bull = Fed cutting.</div>
+      </div>
+      <div class="slider-group">
+        <div class="slider-label"><span class="slider-name">Flattener</span><span class="slider-val" id="val-flatten">0 bps</span></div>
+        <input type="range" id="sl-flatten" min="-200" max="200" value="0" oninput="onSlider()"/>
+        <div class="slider-desc">Short end up, long end down. Hiking cycle or recession fear.</div>
+      </div>
+      <div class="slider-group">
+        <div class="slider-label"><span class="slider-name">Twist</span><span class="slider-val" id="val-twist">0 bps</span></div>
+        <input type="range" id="sl-twist" min="-150" max="150" value="0" oninput="onSlider()"/>
+        <div class="slider-desc">Pivots at 5Y. Short up / long down simultaneously.</div>
+      </div>
+      <div class="slider-group">
+        <div class="slider-label"><span class="slider-name">Butterfly</span><span class="slider-val" id="val-butterfly">0 bps</span></div>
+        <input type="range" id="sl-butterfly" min="-150" max="150" value="0" oninput="onSlider()"/>
+        <div class="slider-desc">Belly vs wings. Positive = humped curve.</div>
+      </div>
+      <button class="reset-btn" onclick="resetSliders()">↺ Reset all deformations</button>
+    </div>
+  </div>
+
+  <!-- Historical comparison -->
+  <div class="date-section">
+    <div class="section-label">// Historical comparison</div>
+    <div class="date-controls">
+      <input class="date-input" type="date" id="compare-date" value="2022-03-16"/>
+      <button class="date-btn" onclick="loadCompareDate()">Compare →</button>
+      <button class="preset-btn" onclick="loadPreset('2020-03-15')">COVID lows</button>
+      <button class="preset-btn" onclick="loadPreset('2022-03-16')">First hike 2022</button>
+      <button class="preset-btn" onclick="loadPreset('2023-10-19')">Peak rates</button>
+      <button class="preset-btn" onclick="loadPreset('2024-09-18')">First cut 2024</button>
+      <button class="preset-btn" onclick="removeCompare()" style="color:var(--red);border-color:#f0c8c4">Clear</button>
+    </div>
+
+    <!-- Comparison metrics table — shown when a compare date is loaded -->
+    <div class="compare-metrics" id="compare-metrics">
+      <div class="cm-header">
+        <span>Metric</span>
+        <span id="cm-h-then">—</span>
+        <span id="cm-h-now">—</span>
+        <span>Change</span>
+      </div>
+      <div class="cm-row">
+        <span class="label">Duration (yrs)</span>
+        <span id="cm-dur-then">—</span>
+        <span id="cm-dur-now">—</span>
+        <span id="cm-dur-diff">—</span>
+      </div>
+      <div class="cm-row">
+        <span class="label">DV01 ($/$1M)</span>
+        <span id="cm-dv-then">—</span>
+        <span id="cm-dv-now">—</span>
+        <span id="cm-dv-diff">—</span>
+      </div>
+      <div class="cm-row">
+        <span class="label">Convexity</span>
+        <span id="cm-cx-then">—</span>
+        <span id="cm-cx-now">—</span>
+        <span id="cm-cx-diff">—</span>
+      </div>
+      <div class="cm-row">
+        <span class="label">2s10s (bps)</span>
+        <span id="cm-sp-then">—</span>
+        <span id="cm-sp-now">—</span>
+        <span id="cm-sp-diff">—</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- History chart -->
+  <div class="history-card">
+    <div class="chart-header" style="margin-bottom:14px">
+      <div>
+        <div class="chart-title">2Y vs 10Y vs 2s10s Spread</div>
+        <div class="chart-date">5-year daily history from FRED</div>
+      </div>
+      <div style="display:flex;gap:14px;align-items:center">
+        <div style="display:flex;align-items:center;gap:5px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted)"><div style="width:12px;height:2px;background:#1a4a3a;border-radius:1px"></div>10Y</div>
+        <div style="display:flex;align-items:center;gap:5px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted)"><div style="width:12px;height:2px;background:#b8960c;border-radius:1px"></div>2Y</div>
+        <div style="display:flex;align-items:center;gap:5px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted)"><div style="width:12px;height:2px;background:#c0392b;border-radius:1px"></div>Spread</div>
+      </div>
+    </div>
+    <div id="hist-overlay" style="height:200px;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--faint)">Loading...</div>
+    <canvas id="hist-chart" style="display:none;height:200px"></canvas>
+  </div>
+
+  <!-- AI: Curve analysis -->
+  <div class="ai-section">
+    <div class="ai-header">
+      <div class="ai-header-left">
+        <div class="eyebrow" style="margin-bottom:2px">// AI Analysis — Curve Shape</div>
+        <div style="font-size:15px;font-weight:800;letter-spacing:-.01em">Rates Strategist Interpretation</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-top:2px">Explains the current shape, spreads and any deformation you've applied</div>
+      </div>
+      <button class="ai-btn" id="ai-btn-curve" onclick="explainCurve()">
+        <span id="ai-btn-curve-text">✦ Explain this curve</span>
+      </button>
+    </div>
+    <div class="ai-output" id="ai-output-curve">
+      <span class="ai-placeholder">Click "Explain this curve" — Claude will interpret the shape, spreads and what the deformations imply for markets.</span>
+    </div>
+  </div>
+
+  <!-- AI: Comparison analysis — only shown when compare date loaded -->
+  <div class="ai-section" id="ai-comparison-section" style="display:none">
+    <div class="ai-header">
+      <div class="ai-header-left">
+        <div class="eyebrow" style="margin-bottom:2px;color:var(--gold)">// AI Analysis — Comparison</div>
+        <div style="font-size:15px;font-weight:800;letter-spacing:-.01em">Historical Curve Comparison</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-top:2px" id="ai-comparison-subtitle">Compares today's curve vs the selected historical date</div>
+      </div>
+      <button class="ai-btn gold" id="ai-btn-compare" onclick="explainComparison()">
+        <span id="ai-btn-compare-text">✦ Explain the difference</span>
+      </button>
+    </div>
+    <div class="ai-output" id="ai-output-compare">
+      <span class="ai-placeholder">Load a historical comparison date above, then click to get a full analysis of how the curve has shifted and what drove the change.</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const S = {
+  tenors:[], baseCurve:[], compareCurve:null,
+  curveDate:'', compareDate:'',
+  curveChart:null, histChart:null,
+  shifts:{steepen:0,flatten:0,twist:0,butterfly:0},
+  compareMetrics:null, currentMetrics:null,
+};
+
+// ── Deformation maths ─────────────────────────────────────────────────────
+function applyDeformations(base, shifts) {
+  return base.map((pt, i) => {
+    const n=base.length-1||1, pos=i/n, t=pt.tenor_years;
+    const steepen   = shifts.steepen   * (pos-0.5)/100;
+    const flatten   = shifts.flatten   * (0.5-pos)/100;
+    const twistSign = t<5?1:-1, twistMag=Math.abs(t-5)/5;
+    const twist     = shifts.twist * twistSign * twistMag / 100;
+    const butterfly = shifts.butterfly * 4*pos*(1-pos) / 100;
+    return { ...pt, yield_pct: Math.max(0, pt.yield_pct+steepen+flatten+twist+butterfly) };
+  });
+}
+
+// ── Bond maths ────────────────────────────────────────────────────────────
+function calcMetrics(curve) {
+  const pt=curve.find(p=>p.label==='10Y'); if(!pt) return null;
+  const y=pt.yield_pct/100, T=10, f=2, n=T*f, r=y/f;
+  let num=0,den=0;
+  for(let t=1;t<=n;t++){const cf=t<n?y/f:y/f+1,pv=cf/Math.pow(1+r,t);num+=(t/f)*pv;den+=pv;}
+  const mac=num/den, mod=mac/(1+r), dv01=mod*1e6*0.0001;
+  let cs=0;
+  for(let t=1;t<=n;t++){const cf=t<n?y/f:y/f+1,pv=cf/Math.pow(1+r,t);cs+=pv*t*(t+1);}
+  const conv=cs/(den*Math.pow(1+r,2)*f*f);
+  const pt2=curve.find(p=>p.label==='2Y');
+  const spread=pt2?(pt.yield_pct-pt2.yield_pct)*100:null;
+  return {mod:+mod.toFixed(2), dv01:+dv01.toFixed(0), conv:+conv.toFixed(2), spread:spread!==null?+spread.toFixed(1):null};
+}
+
+// ── Update metrics display ────────────────────────────────────────────────
+function updateMetrics(cur, cmp) {
+  const m=calcMetrics(cur);
+  if(!m) return;
+  S.currentMetrics=m;
+
+  document.getElementById('m-duration').textContent  = m.mod;
+  document.getElementById('m-dv01').textContent       = '$'+m.dv01.toLocaleString();
+  document.getElementById('m-convexity').textContent  = m.conv;
+  const spEl=document.getElementById('m-spread');
+  spEl.textContent=m.spread!==null?m.spread+' bps':'—';
+  spEl.className='metric-value'+(m.spread<0?' neg':'');
+
+  // Compare delta badges
+  if(cmp) {
+    const cm=calcMetrics(cmp); if(!cm) return;
+    S.compareMetrics=cm;
+    const setDelta=(id,now,then,prefix='')=>{
+      const el=document.getElementById(id); if(!el) return;
+      const diff=now-then;
+      el.textContent=(diff>=0?'+':'')+prefix+(Math.abs(diff)<1?diff.toFixed(2):diff.toFixed(0));
+      el.className='metric-compare '+(diff>0?'up':'down');
+    };
+    setDelta('mc-duration',m.mod,cm.mod);
+    setDelta('mc-dv01',m.dv01,cm.dv01,'$');
+    setDelta('mc-convexity',m.conv,cm.conv);
+    if(m.spread!==null&&cm.spread!==null) setDelta('mc-spread',m.spread,cm.spread,'','bps');
+
+    // Comparison metrics table
+    const fmt=(v,prefix='')=>prefix+(typeof v==='number'?v.toLocaleString():v);
+    const diff=(a,b,prefix='')=>{const d=+(a-b).toFixed(2);return{val:(d>=0?'+':'')+prefix+Math.abs(d).toFixed(d%1===0?0:2),cls:d>0?'change-pos':'change-neg'};};
+    document.getElementById('cm-h-then').textContent=S.compareDate;
+    document.getElementById('cm-h-now').textContent=S.curveDate;
+    document.getElementById('cm-dur-then').textContent=cm.mod;
+    document.getElementById('cm-dur-now').textContent=m.mod;
+    const dd=diff(m.mod,cm.mod); document.getElementById('cm-dur-diff').textContent=dd.val; document.getElementById('cm-dur-diff').className=dd.cls;
+    document.getElementById('cm-dv-then').textContent='$'+cm.dv01.toLocaleString();
+    document.getElementById('cm-dv-now').textContent='$'+m.dv01.toLocaleString();
+    const dv=diff(m.dv01,cm.dv01,'$'); document.getElementById('cm-dv-diff').textContent=dv.val; document.getElementById('cm-dv-diff').className=dv.cls;
+    document.getElementById('cm-cx-then').textContent=cm.conv;
+    document.getElementById('cm-cx-now').textContent=m.conv;
+    const dc=diff(m.conv,cm.conv); document.getElementById('cm-cx-diff').textContent=dc.val; document.getElementById('cm-cx-diff').className=dc.cls;
+    if(m.spread!==null&&cm.spread!==null){
+      document.getElementById('cm-sp-then').textContent=cm.spread+' bps';
+      document.getElementById('cm-sp-now').textContent=m.spread+' bps';
+      const ds=diff(m.spread,cm.spread); document.getElementById('cm-sp-diff').textContent=ds.val+'bps'; document.getElementById('cm-sp-diff').className=ds.cls;
+    }
+    document.getElementById('compare-metrics').classList.add('visible');
+  } else {
+    ['mc-duration','mc-dv01','mc-convexity','mc-spread'].forEach(id=>{
+      const el=document.getElementById(id); if(el){el.textContent='';el.className='metric-compare';}
+    });
+    document.getElementById('compare-metrics').classList.remove('visible');
+  }
+
+  updateSpreadsStrip(cur);
+}
+
+function updateSpreadsStrip(curve) {
+  const y={};curve.forEach(p=>{y[p.label]=p.yield_pct;});
+  const chips=[];
+  if(y['2Y']&&y['10Y']){const s=((y['10Y']-y['2Y'])*100).toFixed(0),cls=s<0?'inv':Math.abs(s)<20?'flat':'pos';chips.push(`<span class="spread-chip ${cls}">2s10s: ${s}bps</span>`);}
+  if(y['3M']&&y['10Y']){const s=((y['10Y']-y['3M'])*100).toFixed(0),cls=s<0?'inv':Math.abs(s)<20?'flat':'pos';chips.push(`<span class="spread-chip ${cls}">3m10y: ${s}bps</span>`);}
+  document.getElementById('spreads-strip').innerHTML=chips.join('');
+}
+
+// ── Chart ─────────────────────────────────────────────────────────────────
+function drawCurveChart(deformed, compare) {
+  const canvas=document.getElementById('curve-chart'), overlay=document.getElementById('curve-overlay');
+  if(S.curveChart){S.curveChart.destroy();S.curveChart=null;}
+  overlay.style.display='none'; canvas.style.display='block';
+
+  const labels=deformed.map(p=>p.label);
+  const isDeformed=Object.values(S.shifts).some(v=>Math.abs(v)>0);
+  const datasets=[];
+
+  if(isDeformed) datasets.push({
+    label:'Base curve', data:S.baseCurve.map(p=>p.yield_pct),
+    borderColor:'#ccc', borderDash:[4,4], borderWidth:1.5,
+    pointRadius:3, pointBackgroundColor:'#ccc', tension:0.4, fill:false,
+  });
+
+  datasets.push({
+    label: isDeformed?'Deformed':'Live curve',
+    data: deformed.map(p=>p.yield_pct),
+    borderColor:'#1a4a3a', backgroundColor:'rgba(26,74,58,0.07)',
+    borderWidth:2.5, pointRadius:5, pointBackgroundColor:'#1a4a3a',
+    tension:0.4, fill:true,
+  });
+
+  if(compare) datasets.push({
+    label:S.compareDate, data:compare.map(p=>p.yield_pct),
+    borderColor:'#b8960c', backgroundColor:'transparent',
+    borderWidth:2, pointRadius:4, pointBackgroundColor:'#b8960c',
+    tension:0.4, fill:false, borderDash:[6,3],
+  });
+
+  S.curveChart = new Chart(canvas, {
+    type:'line', data:{labels,datasets},
+    options:{
+      responsive:true,
+      interaction:{mode:'index',intersect:false},
+      onHover:(e,els)=>{ if(els.length) updateHoverTable(els[0].index, deformed, compare); },
+      plugins:{
+        legend:{display:isDeformed||!!compare, labels:{color:'#999',font:{family:'JetBrains Mono',size:11},boxWidth:14,padding:10}},
+        tooltip:{
+          backgroundColor:'#fff', borderColor:'#e0e0e0', borderWidth:1,
+          titleColor:'#333', titleFont:{family:'JetBrains Mono',size:12,weight:'600'},
+          bodyColor:'#555', bodyFont:{family:'JetBrains Mono',size:12},
+          padding:12,
+          callbacks:{
+            title: items => `${items[0].label} Treasury`,
+            label: ctx => {
+              const v=ctx.parsed.y.toFixed(3);
+              const prefix = ctx.dataset.label === 'Base curve' ? '  Base:      '
+                           : ctx.dataset.label.includes('20') || ctx.dataset.label.includes('202') ? `  ${ctx.dataset.label}: `
+                           : ctx.dataset.label === 'Live curve' || ctx.dataset.label === 'Deformed' ? '  Live:      '
+                           : `  ${ctx.dataset.label}: `;
+              return `${prefix}${v}%`;
+            },
+            afterBody: items => {
+              if(compare && items.length>=2) {
+                const i=items[0].dataIndex;
+                const live=deformed[i]?.yield_pct, comp=compare[i]?.yield_pct;
+                if(live!==undefined && comp!==undefined) {
+                  const diff=((live-comp)*100).toFixed(1);
+                  return [`  Δ since ${S.compareDate}: ${diff>=0?'+':''}${diff}bps`];
+                }
+              }
+              return [];
+            }
+          }
+        }
+      },
+      scales:{
+        x:{grid:{color:'#f0f0f0'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:11}}},
+        y:{grid:{color:'#f0f0f0'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:11},callback:v=>v.toFixed(2)+'%'}}
+      }
+    }
+  });
+}
+
+// ── Hover table ───────────────────────────────────────────────────────────
+function updateHoverTable(idx, deformed, compare) {
+  const table=document.getElementById('hover-table');
+  const body=document.getElementById('hover-table-body');
+  const hasCompare=!!compare;
+
+  document.getElementById('ht-compare-header').style.display=hasCompare?'':'none';
+  document.getElementById('ht-diff-header').style.display=hasCompare?'':'none';
+  table.classList.add('visible');
+
+  body.innerHTML=deformed.map((pt,i)=>{
+    const liveStr=pt.yield_pct.toFixed(3)+'%';
+    let cmpStr='', diffStr='', diffClass='';
+    if(hasCompare && compare[i]){
+      const diff=((pt.yield_pct-compare[i].yield_pct)*100);
+      cmpStr=compare[i].yield_pct.toFixed(3)+'%';
+      diffStr=(diff>=0?'+':'')+diff.toFixed(1)+'bps';
+      diffClass=diff>0?'pos':'neg';
+    }
+    return `<div class="hover-row">
+      <span style="font-weight:600">${pt.label}</span>
+      <span>${liveStr}</span>
+      ${hasCompare?`<span style="color:var(--gold)">${cmpStr}</span><span class="${diffClass}">${diffStr}</span>`:''}
+    </div>`;
+  }).join('');
+}
+
+// ── Sliders ───────────────────────────────────────────────────────────────
+function onSlider() {
+  S.shifts.steepen   = +document.getElementById('sl-steepen').value;
+  S.shifts.flatten   = +document.getElementById('sl-flatten').value;
+  S.shifts.twist     = +document.getElementById('sl-twist').value;
+  S.shifts.butterfly = +document.getElementById('sl-butterfly').value;
+  ['steepen','flatten','twist','butterfly'].forEach(k=>{
+    document.getElementById('val-'+k).textContent=S.shifts[k]+' bps';
+  });
+  const def=applyDeformations(S.baseCurve,S.shifts);
+  drawCurveChart(def,S.compareCurve);
+  updateMetrics(def,S.compareCurve);
+  resetAiCurve();
+}
+
+function resetSliders() {
+  ['steepen','flatten','twist','butterfly'].forEach(k=>{
+    document.getElementById('sl-'+k).value=0;
+    document.getElementById('val-'+k).textContent='0 bps';
+    S.shifts[k]=0;
+  });
+  drawCurveChart(S.baseCurve,S.compareCurve);
+  updateMetrics(S.baseCurve,S.compareCurve);
+}
+
+// ── Historical comparison ─────────────────────────────────────────────────
+async function loadCompareDate() {
+  const d=document.getElementById('compare-date').value;
+  if(d) await loadPreset(d);
+}
+
+async function loadPreset(date) {
+  document.getElementById('compare-date').value=date;
+  try{
+    const json=await fetch(`/api/yield-curve/date?d=${date}`).then(r=>r.json());
+    if(json.error){alert(json.error);return;}
+    S.compareCurve=json.curve; S.compareDate=json.date;
+    const def=applyDeformations(S.baseCurve,S.shifts);
+    drawCurveChart(def,S.compareCurve);
+    updateMetrics(def,S.compareCurve);
+    // Show comparison AI section
+    document.getElementById('ai-comparison-section').style.display='block';
+    document.getElementById('ai-comparison-subtitle').textContent=`Today (${S.curveDate}) vs ${S.compareDate}`;
+    resetAiCompare();
+  }catch(e){console.error(e);}
+}
+
+function removeCompare() {
+  S.compareCurve=null; S.compareDate='';
+  drawCurveChart(applyDeformations(S.baseCurve,S.shifts),null);
+  updateMetrics(applyDeformations(S.baseCurve,S.shifts),null);
+  document.getElementById('hover-table').classList.remove('visible');
+  document.getElementById('ai-comparison-section').style.display='none';
+  document.getElementById('compare-metrics').classList.remove('visible');
+}
+
+// ── AI helpers ────────────────────────────────────────────────────────────
+function resetAiCurve() {
+  document.getElementById('ai-output-curve').innerHTML='<span class="ai-placeholder">Curve changed — click to get updated analysis.</span>';
+  const btn=document.getElementById('ai-btn-curve'); btn.disabled=false;
+  document.getElementById('ai-btn-curve-text').textContent='✦ Explain this curve';
+}
+function resetAiCompare() {
+  document.getElementById('ai-output-compare').innerHTML='<span class="ai-placeholder">Click to get the historical comparison analysis.</span>';
+  const btn=document.getElementById('ai-btn-compare'); btn.disabled=false;
+  document.getElementById('ai-btn-compare-text').textContent='✦ Explain the difference';
+}
+
+function streamAI(btnId, btnTextId, outputId, payload) {
+  const btn=document.getElementById(btnId), output=document.getElementById(outputId);
+  btn.disabled=true;
+  document.getElementById(btnTextId).textContent='Analysing...';
+  output.innerHTML='<span class="ai-cursor"></span>';
+  let fullText='', cachedAt='', cachedModel='';
+
+  fetch('/api/yield-curve/explain',{
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(payload)
+  }).then(res=>{
+    const reader=res.body.getReader(), dec=new TextDecoder();
+    function pump(){
+      reader.read().then(({done,value})=>{
+        if(done) return;
+        dec.decode(value).split('\n').forEach(line=>{
+          if(!line.startsWith('data: ')) return;
+          const chunk=line.slice(6);
+          if(chunk==='[DONE]'){
+            btn.disabled=false;
+            document.getElementById(btnTextId).textContent='↺ Regenerate';
+            const cursor=output.querySelector('.ai-cursor'); if(cursor) cursor.remove();
+            let badge=`<div class="ai-saved-badge">✦ Saved to database · ${cachedModel||'claude-sonnet-4-6'}`;
+            if(cachedAt) badge+=` · From cache (${new Date(cachedAt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})})`;
+            badge+='</div>';
+            output.innerHTML+=badge;
+            return;
+          }
+          if(chunk.startsWith('[CACHED]')){
+            const parts=chunk.split('|');
+            cachedAt=parts[1]||''; cachedModel=parts[2]||''; return;
+          }
+          if(chunk.startsWith('[ERROR]')){
+            output.innerHTML=`<span style="color:var(--red)">${chunk.replace('[ERROR] ','')}</span>`;
+            btn.disabled=false; document.getElementById(btnTextId).textContent='✦ Try again'; return;
+          }
+          fullText+=chunk.replace(/\|\|/g,'\n');
+          const paras=fullText.split('\n\n').filter(p=>p.trim());
+          output.innerHTML=paras.map(p=>`<p style="margin-bottom:14px">${p.replace(/\n/g,'<br>')}</p>`).join('')+'<span class="ai-cursor"></span>';
+        });
+        pump();
+      });
+    }
+    pump();
+  }).catch(e=>{
+    output.innerHTML=`<span style="color:var(--red)">Error: ${e.message}</span>`;
+    btn.disabled=false; document.getElementById(btnTextId).textContent='✦ Try again';
+  });
+}
+
+function explainCurve() {
+  const deformed=applyDeformations(S.baseCurve,S.shifts);
+  const active=Object.entries(S.shifts).filter(([,v])=>Math.abs(v)>0);
+  const shiftDesc=active.length>0?active.map(([k,v])=>`${k} ${v>0?'+':''}${v}bps`).join(', '):'none';
+  streamAI('ai-btn-curve','ai-btn-curve-text','ai-output-curve',{
+    analysis_type:'curve', curve:deformed,
+    curve_date:S.curveDate, deformation:shiftDesc, shift:S.shifts,
+  });
+}
+
+function explainComparison() {
+  if(!S.compareCurve){alert('Load a comparison date first.');return;}
+  const deformed=applyDeformations(S.baseCurve,S.shifts);
+  streamAI('ai-btn-compare','ai-btn-compare-text','ai-output-compare',{
+    analysis_type:'comparison', curve:deformed,
+    compare_curve:S.compareCurve, curve_date:S.curveDate,
+    compare_date:S.compareDate, shift:S.shifts,
+  });
+}
+
+// ── History chart ─────────────────────────────────────────────────────────
+function drawHistoryChart(data) {
+  const overlay=document.getElementById('hist-overlay'), canvas=document.getElementById('hist-chart');
+  if(S.histChart){S.histChart.destroy();S.histChart=null;}
+  overlay.style.display='none'; canvas.style.display='block';
+  S.histChart=new Chart(canvas,{
+    type:'line',
+    data:{labels:data.ten_year.map(d=>d.date),datasets:[
+      {label:'10Y',data:data.ten_year.map(d=>d.yield_pct),borderColor:'#1a4a3a',borderWidth:1.5,pointRadius:0,tension:0.2,fill:false,yAxisID:'y'},
+      {label:'2Y', data:data.two_year.map(d=>d.yield_pct),borderColor:'#b8960c',borderWidth:1.5,pointRadius:0,tension:0.2,fill:false,yAxisID:'y'},
+      {label:'Spread',data:data.spread_2s10s.map(d=>d.spread),borderColor:'#c0392b',borderWidth:1,pointRadius:0,tension:0.2,fill:false,yAxisID:'y2',borderDash:[3,3]},
+    ]},
+    options:{
+      responsive:true, interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false},tooltip:{
+        backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,
+        titleColor:'#999',padding:10,
+        titleFont:{family:'JetBrains Mono',size:11},
+        bodyFont:{family:'JetBrains Mono',size:11},
+        callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y.toFixed(3)}%`}
+      }},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+        y:{position:'left',grid:{color:'#f0f0f0'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},callback:v=>v.toFixed(1)+'%'}},
+        y2:{position:'right',grid:{display:false},ticks:{color:'#c0392b',font:{family:'JetBrains Mono',size:10},callback:v=>v.toFixed(2)+'%'}},
+      }
+    }
+  });
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────
+async function init() {
+  try{
+    const json=await fetch('/api/yield-curve/latest').then(r=>r.json());
+    if(json.error){document.getElementById('curve-overlay').textContent=json.error;return;}
+    S.baseCurve=json.curve; S.curveDate=json.date;
+    document.getElementById('curve-date').textContent=`Latest data: ${json.date}`;
+    drawCurveChart(S.baseCurve,null);
+    updateMetrics(S.baseCurve,null);
+    const hist=await fetch('/api/yield-curve/history?years=5').then(r=>r.json());
+    if(!hist.error) drawHistoryChart(hist);
+  }catch(e){
+    document.getElementById('curve-overlay').textContent='Error: '+e.message;
+  }
+}
+init();
+</script>
+</body>
+</html>

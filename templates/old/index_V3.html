@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CostelloeLabs — Real Time Reactions</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    /* ── Brand tokens (matched from screenshot) ── */
+    :root {
+      --green:        #1a4a3a;
+      --green-dark:   #0f2d24;
+      --green-mid:    #1e5c48;
+      --green-light:  #e8f0ed;
+      --gold:         #b8960c;
+      --gold-light:   #f5e9c0;
+      --gold-mid:     #d4a80e;
+      --text:         #111111;
+      --text-muted:   #555555;
+      --text-faint:   #999999;
+      --border:       #e0e0e0;
+      --bg:           #ffffff;
+      --bg-off:       #f7f7f5;
+      --radius:       6px;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Nav ── */
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 48px;
+      height: 64px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .nav-logo {
+      font-family: 'Inter', sans-serif;
+      font-weight: 800;
+      font-size: 18px;
+      color: var(--green);
+      text-decoration: none;
+      letter-spacing: -0.01em;
+    }
+
+    .nav-logo span { color: var(--gold); }
+
+    .nav-links {
+      display: flex;
+      gap: 36px;
+      list-style: none;
+    }
+
+    .nav-links a {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-muted);
+      text-decoration: none;
+      transition: color 0.15s;
+    }
+
+    .nav-links a:hover { color: var(--green); }
+
+    /* ── Page wrapper ── */
+    .page { max-width: 1100px; margin: 0 auto; padding: 56px 48px; }
+
+    /* ── Eyebrow ── */
+    .eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 16px;
+    }
+
+    /* ── Page title ── */
+    .page-title {
+      font-size: clamp(36px, 5vw, 56px);
+      font-weight: 900;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      color: var(--text);
+      margin-bottom: 16px;
+    }
+
+    .page-subtitle {
+      font-size: 16px;
+      color: var(--text-muted);
+      line-height: 1.6;
+      max-width: 560px;
+      margin-bottom: 28px;
+    }
+
+    /* ── Pills ── */
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 48px;
+    }
+
+    .pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--gold);
+      border: 1.5px solid var(--gold);
+      border-radius: 999px;
+      padding: 6px 16px;
+      letter-spacing: 0.04em;
+    }
+
+    /* ── Section label ── */
+    .section-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-faint);
+      margin-bottom: 12px;
+    }
+
+    /* ── Series switcher ── */
+    .switcher-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 32px;
+    }
+
+    .series-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 500;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      color: var(--text-muted);
+      padding: 7px 18px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s;
+      letter-spacing: 0.03em;
+    }
+
+    .series-btn:hover {
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .series-btn.active {
+      background: var(--green);
+      border-color: var(--green);
+      color: #ffffff;
+    }
+
+    /* ── Stats row ── */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+
+    .stat {
+      background: var(--bg);
+      padding: 20px 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .stat-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-faint);
+    }
+
+    .stat-value {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--green);
+    }
+
+    .stat-value.up       { color: var(--green); }
+    .stat-value.down     { color: #c0392b; }
+    .stat-value.neutral  { color: var(--text); }
+
+    /* ── Chart card ── */
+    .chart-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      margin-bottom: 20px;
+      position: relative;
+      min-height: 360px;
+    }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 28px;
+    }
+
+    .chart-series-name {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .chart-series-meta {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--text-faint);
+      letter-spacing: 0.04em;
+    }
+
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--green);
+      font-weight: 500;
+    }
+
+    .live-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: blink 2s ease-in-out infinite;
+    }
+
+    .chart-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--text-faint);
+      border-radius: var(--radius);
+      background: var(--bg);
+    }
+
+    /* ── Footer strip ── */
+    .footer-strip {
+      border-top: 1px solid var(--border);
+      padding: 16px 0 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--text-faint);
+    }
+
+    .status-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: blink 2s ease-in-out infinite;
+    }
+
+    .status-dot.error   { background: #c0392b; animation: none; }
+    .status-dot.loading { background: var(--border); animation: none; }
+
+    .source-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--text-faint);
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.2; }
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      nav { padding: 0 20px; }
+      .page { padding: 32px 20px; }
+      .stats { grid-template-columns: repeat(3, 1fr); }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Nav -->
+  <nav>
+    <a class="nav-logo" href="#">Costelloe<span>Labs</span></a>
+    <ul class="nav-links">
+      <li><a href="#">Workshops</a></li>
+      <li><a href="#">AI in Action</a></li>
+      <li><a href="#">Micro-Lab</a></li>
+      <li><a href="#">About</a></li>
+      <li><a href="#">Contact</a></li>
+    </ul>
+  </nav>
+
+  <div class="page">
+
+    <!-- Page header -->
+    <div class="eyebrow">// Real Time Reactions — Macro Intelligence Dashboard</div>
+    <h1 class="page-title">Macro Data<br>in Real Time</h1>
+    <p class="page-subtitle">
+      Live macroeconomic data pulled from FRED — interest rates, inflation, jobs,
+      yields and more. Switch between series and watch markets respond.
+    </p>
+
+    <div class="pills">
+      <span class="pill">6 Series</span>
+      <span class="pill">FRED API</span>
+      <span class="pill">5 Years History</span>
+    </div>
+
+    <!-- Series switcher -->
+    <div class="section-label">// Select series</div>
+    <div class="switcher-row" id="switcher-buttons">
+      <!-- injected by JS -->
+    </div>
+
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat">
+        <span class="stat-label">Latest</span>
+        <span class="stat-value" id="stat-latest">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">1 Year Ago</span>
+        <span class="stat-value neutral" id="stat-year-ago">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Change (1yr)</span>
+        <span class="stat-value" id="stat-change">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">5yr High</span>
+        <span class="stat-value neutral" id="stat-high">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">5yr Low</span>
+        <span class="stat-value neutral" id="stat-low">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Data Points</span>
+        <span class="stat-value neutral" id="stat-count">—</span>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-series-name" id="chart-title">Loading...</div>
+          <div class="chart-series-meta" id="series-meta">—</div>
+        </div>
+        <div class="live-badge">
+          <div class="live-dot" id="live-dot"></div>
+          <span id="live-label">Live</span>
+        </div>
+      </div>
+      <div class="chart-overlay" id="overlay">Loading data...</div>
+      <canvas id="chart" style="display:none;"></canvas>
+    </div>
+
+    <!-- Footer strip -->
+    <div class="footer-strip">
+      <div class="status">
+        <div class="status-dot loading" id="status-dot"></div>
+        <span id="status-text">Connecting to database...</span>
+      </div>
+      <span class="source-tag">Source: Federal Reserve Bank of St. Louis (FRED)</span>
+    </div>
+
+  </div><!-- /page -->
+
+  <script>
+    const state = {
+      activeSeries: "FEDFUNDS",
+      catalogue:    [],
+      chart:        null,
+    };
+
+    const SHORT_LABELS = {
+      FEDFUNDS: "Fed Funds",
+      CPIAUCSL: "CPI",
+      PAYEMS:   "NFP",
+      DGS10:    "10Y Yield",
+      UNRATE:   "Unemployment",
+      MANEMP:   "PMI Proxy",
+    };
+
+    // Green for positive / rate series, gold accent for others
+    const SERIES_COLOURS = {
+      FEDFUNDS: "#1a4a3a",
+      CPIAUCSL: "#b8960c",
+      PAYEMS:   "#1a4a3a",
+      DGS10:    "#b8960c",
+      UNRATE:   "#1a4a3a",
+      MANEMP:   "#b8960c",
+    };
+
+    function formatValue(value, unit) {
+      if (!unit) return value.toFixed(2);
+      const u = unit.toLowerCase();
+      if (u.includes("percent"))   return value.toFixed(2) + "%";
+      if (u.includes("thousands")) return (value / 1000).toFixed(1) + "M";
+      if (u.includes("index"))     return value.toFixed(1);
+      return value.toFixed(2);
+    }
+
+    function buildSwitcher(catalogue) {
+      const container = document.getElementById("switcher-buttons");
+      container.innerHTML = "";
+      catalogue.forEach(series => {
+        const btn = document.createElement("button");
+        btn.className   = "series-btn" + (series.series_id === state.activeSeries ? " active" : "");
+        btn.textContent = SHORT_LABELS[series.series_id] || series.series_id;
+        btn.dataset.id  = series.series_id;
+        btn.addEventListener("click", () => {
+          state.activeSeries = series.series_id;
+          document.querySelectorAll(".series-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          loadSeries(series.series_id);
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function updateStats(data, unit) {
+      const values  = data.map(d => d.value);
+      const latest  = values[values.length - 1];
+      const yearAgo = values[values.length - 13] ?? values[0];
+      const change  = latest - yearAgo;
+      const high    = Math.max(...values);
+      const low     = Math.min(...values);
+
+      document.getElementById("stat-latest").textContent   = formatValue(latest, unit);
+      document.getElementById("stat-year-ago").textContent = formatValue(yearAgo, unit);
+      document.getElementById("stat-high").textContent     = formatValue(high, unit);
+      document.getElementById("stat-low").textContent      = formatValue(low, unit);
+      document.getElementById("stat-count").textContent    = data.length;
+
+      const fmtChange = (change >= 0 ? "+" : "") + formatValue(change, unit);
+      const changeEl  = document.getElementById("stat-change");
+      changeEl.textContent = fmtChange;
+      changeEl.className   = "stat-value " + (change < 0 ? "down" : "up");
+    }
+
+    function drawChart(labels, values, seriesId, unit) {
+      const canvas = document.getElementById("chart");
+      const colour = SERIES_COLOURS[seriesId] || "#1a4a3a";
+
+      if (state.chart) { state.chart.destroy(); state.chart = null; }
+
+      document.getElementById("overlay").style.display = "none";
+      canvas.style.display = "block";
+
+      state.chart = new Chart(canvas, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [{
+            label:            seriesId,
+            data:             values,
+            borderColor:      colour,
+            backgroundColor:  colour + "14",
+            borderWidth:      2,
+            pointRadius:      0,
+            pointHoverRadius: 5,
+            fill:             true,
+            tension:          0.3,
+          }]
+        },
+        options: {
+          responsive: true,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: "#ffffff",
+              borderColor:     "#e0e0e0",
+              borderWidth:     1,
+              titleColor:      "#999999",
+              bodyColor:       colour,
+              bodyFont:        { family: "JetBrains Mono", size: 13, weight: "600" },
+              titleFont:       { family: "JetBrains Mono", size: 11 },
+              padding:         12,
+              callbacks: {
+                label: ctx => "  " + formatValue(ctx.parsed.y, unit)
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid:  { color: "#f0f0f0" },
+              ticks: {
+                color:         "#bbbbbb",
+                font:          { family: "JetBrains Mono", size: 11 },
+                maxTicksLimit: 10,
+              }
+            },
+            y: {
+              grid:  { color: "#f0f0f0" },
+              ticks: {
+                color:    "#bbbbbb",
+                font:     { family: "JetBrains Mono", size: 11 },
+                callback: val => formatValue(val, unit)
+              }
+            }
+          }
+        }
+      });
+    }
+
+    async function loadSeries(seriesId) {
+      document.getElementById("overlay").style.display  = "flex";
+      document.getElementById("overlay").textContent    = "Loading...";
+      document.getElementById("overlay").style.color    = "#999999";
+      document.getElementById("chart").style.display    = "none";
+      document.getElementById("status-dot").className   = "status-dot loading";
+      document.getElementById("status-text").textContent = `Fetching ${seriesId}...`;
+
+      try {
+        const response = await fetch(`/api/series?id=${seriesId}`);
+        const json     = await response.json();
+        if (json.error) throw new Error(json.error);
+
+        const labels = json.data.map(d => d.date);
+        const values = json.data.map(d => d.value);
+
+        document.getElementById("chart-title").textContent = json.series_name;
+        document.getElementById("series-meta").textContent =
+          `${json.frequency} · ${json.unit} · FRED: ${json.series_id}`;
+
+        updateStats(json.data, json.unit);
+        drawChart(labels, values, seriesId, json.unit);
+
+        document.getElementById("status-dot").className    = "status-dot";
+        document.getElementById("status-text").textContent =
+          `${json.count} observations loaded — last updated from FRED`;
+
+      } catch (err) {
+        document.getElementById("overlay").textContent = "Error: " + err.message;
+        document.getElementById("overlay").style.color = "#c0392b";
+        document.getElementById("status-dot").className = "status-dot error";
+        document.getElementById("status-text").textContent = "Failed to load data";
+        console.error(err);
+      }
+    }
+
+    async function init() {
+      try {
+        const res       = await fetch("/api/catalogue");
+        state.catalogue = await res.json();
+        buildSwitcher(state.catalogue);
+        await loadSeries(state.activeSeries);
+      } catch (err) {
+        document.getElementById("status-text").textContent = "Could not reach server: " + err.message;
+        document.getElementById("status-dot").className = "status-dot error";
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

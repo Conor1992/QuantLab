@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Autoencoders — CostelloeLabs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root{
+      --green:#1a4a3a;--green-bg:#e8f0ed;--gold:#b8960c;--gold-bg:#fdf6e3;
+      --red:#c0392b;--red-bg:#fdf0ee;--blue:#1a3a6b;--blue-bg:#eef2f8;
+      --purple:#6c3483;--teal:#0097a7;--orange:#e67e22;
+      --lin:#1a3a6b;--nl:#1a4a3a;--cond:#6c3483;
+      --text:#111;--muted:#555;--faint:#999;--border:#e0e0e0;
+      --bg:#fff;--off:#f7f7f5;--radius:6px;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);}
+    nav{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px;padding:0 32px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;background:var(--bg);}
+    .nav-logo{font-weight:800;font-size:17px;color:var(--green);text-decoration:none;letter-spacing:-.01em;white-space:nowrap;}
+    .nav-logo span{color:var(--gold);}
+    .nav-rows{display:flex;flex-direction:column;gap:0;overflow:hidden;}
+    .nav-row{display:flex;align-items:center;gap:1px;padding:5px 0;border-bottom:1px solid var(--border);}
+    .nav-row:last-child{border-bottom:none;}
+    .nav-row-label{font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);padding:0 10px 0 0;min-width:36px;}
+    .nav-link{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:500;color:var(--muted);text-decoration:none;padding:3px 8px;border-radius:4px;border:1px solid transparent;transition:all .12s;white-space:nowrap;}
+    .nav-link:hover{color:var(--green);background:var(--green-bg);border-color:#c0d8cf;}
+    .nav-link.active{color:var(--green);background:var(--green-bg);border-color:#c0d8cf;font-weight:700;}
+    .nav-link.ml.active{color:var(--blue);background:var(--blue-bg);border-color:#b0c4de;font-weight:700;}
+    .nav-right{display:flex;justify-content:flex-end;white-space:nowrap;}
+    .nav-home{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);text-decoration:none;}
+    .nav-home:hover{color:var(--green);}
+    .page{max-width:1200px;margin:0 auto;padding:36px 48px 80px;}
+    .eyebrow{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:6px;}
+    .page-title{font-size:clamp(22px,3vw,36px);font-weight:900;letter-spacing:-.03em;margin-bottom:8px;}
+    .page-sub{font-size:13px;color:var(--muted);line-height:1.6;max-width:660px;margin-bottom:28px;}
+    .run-row{display:flex;gap:10px;align-items:center;margin-bottom:16px;}
+    .run-btn{font-family:'Inter',sans-serif;font-size:13px;font-weight:700;background:var(--green);color:#fff;border:none;padding:10px 22px;border-radius:var(--radius);cursor:pointer;transition:all .15s;}
+    .run-btn:hover{background:#0f2d24;} .run-btn:disabled{background:var(--border);color:var(--faint);cursor:not-allowed;}
+    .run-status{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--faint);}
+    .loading-bar{height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:28px;display:none;}
+    .loading-fill{height:100%;background:var(--purple);animation:load 1.8s ease-in-out infinite;}
+    @keyframes load{0%{width:0;margin-left:0}50%{width:60%;margin-left:20%}100%{width:0;margin-left:100%}}
+    .section{margin-bottom:44px;}
+    .sec-hdr{display:flex;align-items:flex-start;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:2px solid var(--border);}
+    .sec-num{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:#fff;padding:4px 10px;border-radius:3px;white-space:nowrap;margin-top:3px;}
+    .sec-title{font-size:18px;font-weight:900;letter-spacing:-.02em;margin-bottom:3px;}
+    .sec-sub{font-size:13px;color:var(--muted);line-height:1.5;}
+    .eb{border-radius:var(--radius);padding:16px 20px;margin-bottom:16px;border:1px solid;border-left:4px solid;}
+    .eb-blue{background:var(--blue-bg);border-color:#b0c4de;border-left-color:var(--blue);}
+    .eb-green{background:var(--green-bg);border-color:#c0d8cf;border-left-color:var(--green);}
+    .eb-gold{background:var(--gold-bg);border-color:#e8d08a;border-left-color:var(--gold);}
+    .eb-purple{background:#f5f0fa;border-color:#c8a8e0;border-left-color:var(--purple);}
+    .eb-teal{background:#e0f5f7;border-color:#a0d8de;border-left-color:var(--teal);}
+    .eb-orange{background:#fef5ec;border-color:#f0c88a;border-left-color:var(--orange);}
+    .eb-label{font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;margin-bottom:6px;}
+    .eb-blue .eb-label{color:var(--blue);}.eb-green .eb-label{color:var(--green);}
+    .eb-gold .eb-label{color:var(--gold);}.eb-purple .eb-label{color:var(--purple);}
+    .eb-teal .eb-label{color:var(--teal);}.eb-orange .eb-label{color:var(--orange);}
+    .eb-title{font-size:13px;font-weight:800;margin-bottom:6px;}
+    .eb-text{font-size:13px;color:var(--muted);line-height:1.7;}
+    .eb-formula{font-family:'JetBrains Mono',monospace;font-size:12px;background:rgba(0,0,0,.04);border-radius:3px;padding:8px 12px;margin:8px 0;}
+    .stats-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;}
+    .stat-chip{background:var(--off);border:1px solid var(--border);border-radius:var(--radius);padding:8px 14px;}
+    .sc-label{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-bottom:3px;}
+    .sc-val{font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:700;color:var(--green);}
+    .sc-val.b{color:var(--blue);}.sc-val.p{color:var(--purple);}.sc-val.g{color:var(--gold);}
+    .cmp-table{width:100%;border-collapse:collapse;font-family:'JetBrains Mono',monospace;font-size:12px;margin-bottom:16px;}
+    .cmp-table th{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);padding:8px 14px;text-align:left;border-bottom:2px solid var(--border);}
+    .cmp-table td{padding:9px 14px;border-bottom:1px solid var(--off);}
+    .cmp-table tr:last-child td{border-bottom:none;}
+    .chart-card{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:14px;}
+    .chart-ttl{font-size:13px;font-weight:800;letter-spacing:-.01em;margin-bottom:3px;}
+    .chart-guide{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-bottom:14px;line-height:1.6;}
+    .charts-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+    /* Beta heatmap */
+    .beta-grid{border-collapse:collapse;width:100%;font-family:'JetBrains Mono',monospace;font-size:11px;}
+    .beta-grid th{padding:6px 10px;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);text-align:center;border-bottom:1px solid var(--border);}
+    .beta-grid td{padding:7px 10px;text-align:center;border:1px solid var(--off);font-weight:600;}
+    .ai-strip{display:flex;align-items:center;gap:10px;background:var(--off);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;margin-bottom:16px;}
+    .ai-strip-label{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);flex:1;}
+    .ai-mini-btn{font-family:'JetBrains Mono',monospace;font-size:11px;background:var(--purple);color:#fff;border:none;padding:6px 14px;border-radius:999px;cursor:pointer;transition:all .15s;white-space:nowrap;}
+    .ai-mini-btn:hover{background:#4a2360;} .ai-mini-btn:disabled{background:var(--border);color:var(--faint);cursor:not-allowed;}
+    .ai-output{font-size:13px;line-height:1.8;color:var(--text);padding:14px 0 4px;display:none;}
+    .ai-cursor{display:inline-block;width:2px;height:1em;background:var(--purple);margin-left:2px;animation:blink .7s ease-in-out infinite;vertical-align:text-bottom;}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+    @media(max-width:960px){nav{padding:0 16px;}.nav-centre{display:none;}.page{padding:20px 16px 60px;}.charts-2{grid-template-columns:1fr;}}
+  </style>
+</head>
+<body>
+<nav>
+  <a class="nav-logo" href="/">Costelloe<span>Labs</span></a>
+  <div class="nav-rows">
+    <div class="nav-row">
+      <span class="nav-row-label">Apps</span>
+      <a class="nav-link" href="/dashboard">RTR</a>
+    <a class="nav-link" href="/yield-curve">Yield Curve</a>
+    <a class="nav-link" href="/vol-surface">Vol Surface</a>
+    <a class="nav-link" href="/factor-analyzer">Factor</a>
+    <a class="nav-link" href="/correlations">Correlations</a>
+    <a class="nav-link" href="/momentum">Momentum</a>
+    <a class="nav-link" href="/monte-carlo">Monte Carlo</a>
+    <a class="nav-link" href="/vol-targeting">Vol Target</a>
+    </div>
+    <div class="nav-row">
+      <span class="nav-row-label">ML</span>
+      <a class="nav-link ml" href="/time-series">Time Series</a>
+    <a class="nav-link ml" href="/bayesian-ml">Bayesian</a>
+    <a class="nav-link ml" href="/random-forest">Random Forest</a>
+    <a class="nav-link ml" href="/boosting">Boosting</a>
+    <a class="nav-link ml" href="/unsupervised">Unsupervised</a>
+    <a class="nav-link ml active" href="/autoencoders">Autoencoders</a>
+    <a class="nav-link ml" href="/gans">GANs</a>
+    </div>
+  </div>
+  <div class="nav-right"><a class="nav-home" href="/">← All Apps</a></div>
+</nav>
+
+<div class="page">
+  <div class="eyebrow">// ML-06 — Autoencoders</div>
+  <h1 class="page-title">Autoencoders for Conditional Risk Factors &amp; Asset Pricing</h1>
+  <p class="page-sub">Three autoencoder architectures — linear (PCA baseline), nonlinear, and conditional — trained on multi-asset monthly returns. The latent space of the bottleneck layer becomes a learned risk factor model. Conditional version allows factor loadings to vary with asset characteristics.</p>
+
+  <div class="run-row">
+    <button class="run-btn" id="run-btn" onclick="runAE()">▶ Train Autoencoders</button>
+    <div class="run-status" id="run-status">3 Keras models × 150 epochs — ~60 seconds</div>
+  </div>
+  <div class="loading-bar" id="loading-bar"><div class="loading-fill"></div></div>
+
+  <div id="results" style="display:none">
+
+  <!-- ══════════════════════════════════ -->
+  <!-- SECTION 1: WHAT IS AN AUTOENCODER  -->
+  <!-- ══════════════════════════════════ -->
+  <div class="section">
+    <div class="sec-hdr">
+      <span class="sec-num" style="background:var(--purple)">Concept</span>
+      <div>
+        <div class="sec-title">What is an Autoencoder and Why Does it Discover Risk Factors?</div>
+        <div class="sec-sub">Encoder · bottleneck · decoder · reconstruction loss · latent space = factors</div>
+      </div>
+    </div>
+
+    <div class="eb eb-purple">
+      <div class="eb-label">// The autoencoder architecture</div>
+      <div class="eb-title">Force a neural network to compress N assets into K factors, then reconstruct — the bottleneck IS the factor model</div>
+      <p class="eb-text">An autoencoder is trained to reconstruct its own input. The trick is the <strong>bottleneck layer</strong>: the network must compress N-dimensional input (returns of N assets) into K-dimensional representation (K ≪ N), then reconstruct the original N dimensions. The only way to do this accurately is to <strong>learn the underlying structure</strong> — the systematic co-movements that explain most of the variance.</p>
+      <div class="eb-formula">Encoder:  R^N → R^K  (compress N assets to K factors)<br/>Decoder:  R^K → R^N  (reconstruct from factors)<br/>Training: minimise  ||X − decoder(encoder(X))||²</div>
+      <p class="eb-text">The K-dimensional bottleneck is forced to become the most efficient representation of the return structure. This is exactly what a risk factor model does: it says returns are driven by a small number of common factors. The autoencoder <em>learns</em> what those factors are from data, rather than specifying them a priori.</p>
+    </div>
+
+    <div class="eb eb-blue">
+      <div class="eb-label">// Linear AE = PCA — the connection</div>
+      <div class="eb-title">A linear autoencoder with no activation functions is mathematically equivalent to Principal Component Analysis</div>
+      <p class="eb-text">When encoder and decoder are both linear (no activation functions), the bottleneck learns the first K principal components. This is a formal result (Baldi & Hornik, 1989): the optimal linear autoencoder's weight matrices span the same subspace as the top K eigenvectors of the covariance matrix. <strong>PCA is a special case of the autoencoder framework.</strong></p>
+      <p class="eb-text" style="margin-top:8px">This gives us a natural baseline: if the nonlinear autoencoder doesn't meaningfully beat the linear one on reconstruction R², then there's no evidence of nonlinear factor structure in the data. The linear model is simpler and more interpretable — Occam's razor applies.</p>
+    </div>
+
+    <div class="eb eb-green">
+      <div class="eb-label">// Why 3 factors?</div>
+      <div class="eb-title">K=3 mirrors Fama-French — allows direct comparison with the established benchmark</div>
+      <p class="eb-text">We set K=3 deliberately to match the Fama-French three-factor model (market, size, value). This makes the comparison meaningful: the autoencoder must explain returns using the same dimensionality as a benchmark that took decades of academic research to construct. If the data-driven factors achieve higher asset pricing R², it suggests the academic factors are suboptimal and the return structure has nonlinear or time-varying elements that PCA/FF miss.</p>
+    </div>
+
+    <div class="stats-row" id="overview-stats"></div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude to explain what autoencoders are doing and interpret the reconstruction R² results</div>
+      <button class="ai-mini-btn" id="ai-overview-btn" onclick="askClaude('overview')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-overview-out"></div>
+  </div>
+
+  <!-- ══════════════════════════════════ -->
+  <!-- SECTION 2: CONDITIONAL AE         -->
+  <!-- ══════════════════════════════════ -->
+  <div class="section">
+    <div class="sec-hdr">
+      <span class="sec-num" style="background:var(--teal)">Key Model</span>
+      <div>
+        <div class="sec-title">Conditional Autoencoder — Time-Varying Factor Loadings</div>
+        <div class="sec-sub">Factor betas conditioned on asset characteristics · "characteristics are covariances"</div>
+      </div>
+    </div>
+
+    <div class="eb eb-teal">
+      <div class="eb-label">// The limitation of static betas</div>
+      <div class="eb-title">In Fama-French, Apple has the same growth beta today as in 2010 — but that's clearly wrong</div>
+      <p class="eb-text">Standard factor models estimate a fixed beta for each asset: beta_{Apple, growth} = 1.2, forever. But Apple in 2010 was a mid-cap hardware company. Apple today is a mega-cap with significant financial services exposure. Its <strong>sensitivity to the growth factor has changed</strong> as its characteristics (size, momentum, volatility) changed. A static beta misses this entirely.</p>
+      <p class="eb-text" style="margin-top:8px">The conditional autoencoder addresses this by feeding <strong>asset characteristics into the encoder</strong>. The factor loadings are now functions of characteristics — they vary over time as characteristics change. An asset with high momentum gets a different factor loading than the same asset with low momentum.</p>
+    </div>
+
+    <div class="eb eb-orange">
+      <div class="eb-label">// "Characteristics are covariances" — the key insight</div>
+      <div class="eb-title">Asset characteristics don't just predict returns — they predict how assets co-move with risk factors</div>
+      <p class="eb-text">Kelly, Pruitt & Su (2019) showed empirically that observable characteristics (size, book-to-market, momentum, volatility) are the best predictors of factor loadings — not just of average returns. This unifies the anomalies literature: the reason small stocks earn higher returns is that they have higher loadings on a systematic risk factor when they are small, not that "being small" is independently priced.</p>
+      <div class="eb-formula">beta_{i,t}(k) = f(characteristics_{i,t})  →  conditional on char, not fixed</div>
+      <p class="eb-text">The conditional AE implements this: the encoder is a function of both returns AND characteristics, so the K-dimensional latent code reflects <em>how</em> assets relate to factors given their current state. The asset pricing test is whether this improves R² — more of each asset's return variance explained by the extracted factors.</p>
+    </div>
+
+    <div class="charts-2">
+      <div class="chart-card">
+        <div class="chart-ttl">Training Loss Curves — All Three Models</div>
+        <div class="chart-guide">
+          <strong style="color:var(--lin)">■ Linear AE</strong> ·
+          <strong style="color:var(--nl)">■ Nonlinear AE</strong> ·
+          <strong style="color:var(--cond)">■ Conditional AE</strong> ·
+          Solid = training loss, dashed = validation loss.
+          If val loss diverges above train loss → overfitting.
+          Conditional AE should converge to lower loss but may be slower to start.
+        </div>
+        <canvas id="loss-chart" style="height:260px"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-ttl">Per-Asset Pricing R² — How Well Each Model Explains Returns</div>
+        <div class="chart-guide">
+          R² of regressing each asset's returns on the extracted K=3 factors.
+          <strong>Higher = factors explain more of this asset's return variance.</strong>
+          Conditional AE should achieve highest R² for assets with informative characteristics.
+          Low R² assets have returns driven by idiosyncratic risk the factors can't capture.
+        </div>
+        <canvas id="r2-chart" style="height:260px"></canvas>
+      </div>
+    </div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude: does conditioning on characteristics improve asset pricing R²?</div>
+      <button class="ai-mini-btn" id="ai-cond-btn" onclick="askClaude('conditional')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-cond-out"></div>
+  </div>
+
+  <!-- ══════════════════════════════════ -->
+  <!-- SECTION 3: LEARNED FACTORS        -->
+  <!-- ══════════════════════════════════ -->
+  <div class="section">
+    <div class="sec-hdr">
+      <span class="sec-num" style="background:var(--blue)">Factors</span>
+      <div>
+        <div class="sec-title">The Learned Factors — What Did the Model Discover?</div>
+        <div class="sec-sub">Factor time series · persistence · beta heatmap · comparison with model metrics</div>
+      </div>
+    </div>
+
+    <div class="eb eb-gold">
+      <div class="eb-label">// Interpreting the latent factors</div>
+      <div class="eb-title">The factors are latent — but we can characterise them by their time-series and asset loadings</div>
+      <p class="eb-text">The K latent factors don't come with labels. To understand what they represent, we examine: (1) their <strong>time series</strong> — does Factor 1 spike in 2020? If so, it may be a liquidity/crisis factor. (2) their <strong>autocorrelation</strong> — persistent factors (high ACF) represent slow-moving economic conditions; mean-reverting factors represent short-term sentiment. (3) the <strong>beta heatmap</strong> — which assets load heavily on which factor.</p>
+      <p class="eb-text" style="margin-top:8px">If Factor 1 has high loadings on defensive assets (utilities, staples, bonds) and negative loadings on cyclicals (energy, financials), it likely captures a <em>flight-to-quality</em> systematic risk. The conditional AE may discover factors that have no obvious Fama-French analogue — that's the point.</p>
+    </div>
+
+    <div class="charts-2">
+      <div class="chart-card">
+        <div class="chart-ttl">Conditional AE — Factor 1, 2, 3 Time Series</div>
+        <div class="chart-guide">
+          Three latent factors extracted by the conditional autoencoder over time.
+          <strong>Spikes correspond to market stress events</strong> (2020 Covid, 2022 rate cycle).
+          A factor that spikes during crises likely captures systematic risk.
+          Factors that look like random noise may be overfitting to idiosyncratic movements.
+        </div>
+        <canvas id="factor-chart" style="height:260px"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-ttl">Model Comparison — Reconstruction vs Asset Pricing R²</div>
+        <div class="chart-guide">
+          Two different measures of model quality:
+          <strong>Reconstruction R²</strong> = how faithfully does the AE compress and reconstruct returns?
+          <strong>Asset pricing R²</strong> = how much of each asset's return variance do the factors explain?
+          A model can have high reconstruction R² but low asset pricing R² if it's compressing noise efficiently.
+        </div>
+        <canvas id="cmp-chart" style="height:260px"></canvas>
+      </div>
+    </div>
+
+    <!-- Beta heatmap -->
+    <div class="chart-card">
+      <div class="chart-ttl">Linear AE Factor Loadings (β) — Asset × Factor Heatmap</div>
+      <div class="chart-guide">
+        Each cell = beta of the asset (row) on the factor (column).
+        <strong>Green = positive loading · Red = negative loading · White = near zero.</strong>
+        Assets with similar loading profiles co-move for the same reasons.
+        If Factor 1 has high positive loadings for growth assets and negative for defensives, it captures the risk/growth dimension.
+      </div>
+      <div style="overflow-x:auto" id="beta-table-wrap"></div>
+    </div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude: what do the latent factors represent and how do they compare to Fama-French?</div>
+      <button class="ai-mini-btn" id="ai-factors-btn" onclick="askClaude('factors')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-factors-out"></div>
+  </div>
+
+  </div><!-- /results -->
+</div>
+
+<script>
+let R = null;
+let charts = {};
+
+async function runAE() {
+  const btn=document.getElementById('run-btn'), status=document.getElementById('run-status');
+  const bar=document.getElementById('loading-bar');
+  btn.disabled=true; btn.textContent='⏳ Training Keras autoencoders...';
+  status.textContent='3 models × 150 epochs with early stopping — ~60 seconds...';
+  bar.style.display='block';
+  try {
+    const controller=new AbortController();
+    const tid=setTimeout(()=>controller.abort(),240000);
+    const res = await fetch('/api/ae/run',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:controller.signal});
+    clearTimeout(tid);
+    const json = await res.json();
+    if(json.error) throw new Error(json.error);
+    R=json; renderAll();
+    status.textContent=`Done · ${R.run_date} · ${R.n_assets} assets · ${R.n_months} months`;
+    btn.disabled=false; btn.textContent='↺ Re-train';
+  } catch(e) {
+    const msg=e.name==='AbortError'?'Timed out — try re-running':'Error: '+e.message;
+    status.textContent=msg; status.style.color='var(--red)';
+    btn.disabled=false; btn.textContent='▶ Train Autoencoders';
+  }
+  bar.style.display='none';
+}
+
+function renderAll() {
+  document.getElementById('results').style.display='block';
+  renderStats();
+  renderLossChart();
+  renderR2Chart();
+  renderFactors();
+  renderCmpChart();
+  renderBetaTable();
+}
+
+function renderStats() {
+  const m=R.metrics;
+  document.getElementById('overview-stats').innerHTML=[
+    {l:'Linear AE Recon R²',   v:m.linear.recon_r2,      cls:'b'},
+    {l:'Nonlinear Recon R²',   v:m.nonlinear.recon_r2,   cls:''},
+    {l:'Conditional Recon R²', v:m.conditional.recon_r2, cls:'p'},
+    {l:'Linear Asset R²',      v:m.linear.avg_asset_r2,  cls:'b'},
+    {l:'Nonlinear Asset R²',   v:m.nonlinear.avg_asset_r2, cls:''},
+    {l:'Conditional Asset R²', v:m.conditional.avg_asset_r2, cls:'p'},
+  ].map(s=>`<div class="stat-chip"><div class="sc-label">${s.l}</div><div class="sc-val ${s.cls||''}">${s.v}</div></div>`).join('');
+}
+
+function renderLossChart() {
+  destroyChart('loss');
+  const h=R.training_history;
+  const epochs_lin  = Array.from({length:h.lin_train.length},(_,i)=>i+1);
+  const epochs_nl   = Array.from({length:h.nl_train.length},(_,i)=>i+1);
+  const epochs_cond = Array.from({length:h.cond_train.length},(_,i)=>i+1);
+  const maxLen = Math.max(h.lin_train.length, h.nl_train.length, h.cond_train.length);
+  const labels = Array.from({length:maxLen},(_,i)=>i+1);
+  const pad = (arr, len) => [...arr, ...Array(len-arr.length).fill(null)];
+  charts['loss']=new Chart(document.getElementById('loss-chart'),{type:'line',
+    data:{labels,datasets:[
+      {label:'Linear train',    data:pad(h.lin_train,maxLen),  borderColor:'#1a3a6b',borderWidth:2,  pointRadius:0,fill:false,tension:0.2},
+      {label:'Linear val',      data:pad(h.lin_val,maxLen),    borderColor:'#1a3a6b',borderWidth:1.5,pointRadius:0,fill:false,tension:0.2,borderDash:[4,3]},
+      {label:'Nonlinear train', data:pad(h.nl_train,maxLen),   borderColor:'#1a4a3a',borderWidth:2,  pointRadius:0,fill:false,tension:0.2},
+      {label:'Nonlinear val',   data:pad(h.nl_val,maxLen),     borderColor:'#1a4a3a',borderWidth:1.5,pointRadius:0,fill:false,tension:0.2,borderDash:[4,3]},
+      {label:'Conditional train',data:pad(h.cond_train,maxLen),borderColor:'#6c3483',borderWidth:2,  pointRadius:0,fill:false,tension:0.2},
+      {label:'Conditional val', data:pad(h.cond_val,maxLen),   borderColor:'#6c3483',borderWidth:1.5,pointRadius:0,fill:false,tension:0.2,borderDash:[4,3]},
+    ]},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:9},boxWidth:8,padding:6}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>c.parsed.y!==null?`  ${c.dataset.label}: ${c.parsed.y.toFixed(5)}`:null}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8},title:{display:true,text:'Epoch',color:'#999',font:{family:'JetBrains Mono',size:10}}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},title:{display:true,text:'MSE Loss',color:'#999',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+function renderR2Chart() {
+  destroyChart('r2');
+  const d=R.asset_r2;
+  charts['r2']=new Chart(document.getElementById('r2-chart'),{type:'bar',
+    data:{labels:d.assets,datasets:[
+      {label:'Linear',     data:d.linear,      backgroundColor:'rgba(26,58,107,0.7)', borderWidth:0,borderRadius:2},
+      {label:'Nonlinear',  data:d.nonlinear,   backgroundColor:'rgba(26,74,58,0.7)',  borderWidth:0,borderRadius:2},
+      {label:'Conditional',data:d.conditional, backgroundColor:'rgba(108,52,131,0.7)',borderWidth:0,borderRadius:2},
+    ]},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: R²=${c.parsed.y?.toFixed(3)}`}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#555',font:{family:'Inter',size:10,weight:'600'}}},
+        y:{grid:{color:'#f5f5f5'},min:0,max:1,ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+          title:{display:true,text:'Asset Pricing R²',color:'#999',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+function renderFactors() {
+  destroyChart('factors');
+  const f=R.factors; if(!f) return;
+  const K=R.n_factors;
+  const COLS=['#6c3483','#0097a7','#e67e22'];
+  const datasets=Array.from({length:K},(_,k)=>({
+    label:`Factor ${k+1}`,
+    data: f.conditional.map(row=>row[k]),
+    borderColor:COLS[k%COLS.length], borderWidth:1.5, pointRadius:0, fill:false, tension:0.3,
+  }));
+  charts['factors']=new Chart(document.getElementById('factor-chart'),{type:'line',
+    data:{labels:f.dates, datasets},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y?.toFixed(3)}`}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+          title:{display:true,text:'Factor Value',color:'#999',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+function renderCmpChart() {
+  destroyChart('cmp');
+  const m=R.metrics;
+  const models=['Linear AE','Nonlinear AE','Conditional AE'];
+  const reconR2  =[m.linear.recon_r2, m.nonlinear.recon_r2, m.conditional.recon_r2];
+  const assetR2  =[m.linear.avg_asset_r2, m.nonlinear.avg_asset_r2, m.conditional.avg_asset_r2];
+  charts['cmp']=new Chart(document.getElementById('cmp-chart'),{type:'bar',
+    data:{labels:models,datasets:[
+      {label:'Reconstruction R²',data:reconR2, backgroundColor:['rgba(26,58,107,0.7)','rgba(26,74,58,0.7)','rgba(108,52,131,0.7)'],borderWidth:0,borderRadius:4},
+      {label:'Asset Pricing R²', data:assetR2, backgroundColor:['rgba(26,58,107,0.35)','rgba(26,74,58,0.35)','rgba(108,52,131,0.35)'],borderWidth:2,borderRadius:4,
+        borderColor:['#1a3a6b','#1a4a3a','#6c3483'],borderSkipped:false},
+    ]},
+    options:{responsive:true,
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y?.toFixed(4)}`}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#555',font:{family:'Inter',size:12,weight:'600'}}},
+        y:{grid:{color:'#f5f5f5'},min:0,max:1,ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+          title:{display:true,text:'R²',color:'#999',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+function renderBetaTable() {
+  const b=R.betas; if(!b) return;
+  const betaColour=(v)=>{
+    const t=Math.max(-1,Math.min(1,v));
+    if(t>0){ const r=Math.round(26+t*(26-26)), g=Math.round(74+t*(74-74)), bl=Math.round(58+t*(58-58)); return `rgba(26,74,58,${Math.abs(t)*0.7})`; }
+    else    { return `rgba(192,57,43,${Math.abs(t)*0.7})`; }
+  };
+  let html=`<table class="beta-grid"><thead><tr><th>Asset</th>${b.factors.map(f=>`<th>${f}</th>`).join('')}</tr></thead><tbody>`;
+  b.assets.forEach((asset,i)=>{
+    html+=`<tr><td style="font-weight:700;text-align:left;padding:7px 14px">${asset}</td>`;
+    b.betas[i].forEach(v=>{
+      const bg=betaColour(v);
+      const tc=Math.abs(v)>0.3?'#fff':'#333';
+      html+=`<td style="background:${bg};color:${tc}">${v.toFixed(3)}</td>`;
+    });
+    html+='</tr>';
+  });
+  html+='</tbody></table>';
+  document.getElementById('beta-table-wrap').innerHTML=html;
+}
+
+function destroyChart(id){if(charts[id]){charts[id].destroy();delete charts[id];}}
+
+function askClaude(section) {
+  if(!R) return;
+  const ids={overview:'ai-overview',conditional:'ai-cond',factors:'ai-factors'};
+  const id=ids[section];
+  const btn=document.getElementById(id+'-btn'), out=document.getElementById(id+'-out');
+  btn.disabled=true; btn.textContent='Writing...';
+  out.style.display='block'; out.innerHTML='<span class="ai-cursor"></span>';
+  let text='';
+  fetch('/api/ae/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({section,result:R})})
+  .then(res=>{
+    const reader=res.body.getReader(),dec=new TextDecoder();
+    function pump(){reader.read().then(({done,value})=>{
+      if(done) return;
+      dec.decode(value).split('\n').forEach(line=>{
+        if(!line.startsWith('data: ')) return;
+        const chunk=line.slice(6);
+        if(chunk==='[DONE]'){btn.disabled=false;btn.textContent='↺ Ask Again';const c=out.querySelector('.ai-cursor');if(c)c.remove();return;}
+        if(chunk.startsWith('[ERROR]')){out.innerHTML=`<span style="color:var(--red)">${chunk.replace('[ERROR] ','')}</span>`;btn.disabled=false;btn.textContent='Ask Claude →';return;}
+        text+=chunk.replace(/\|\|/g,'\n');
+        out.innerHTML=text.split('\n\n').filter(p=>p.trim()).map(p=>`<p style="margin-bottom:10px">${p.replace(/\n/g,'<br>')}</p>`).join('')+'<span class="ai-cursor"></span>';
+      });
+      pump();
+    });}
+    pump();
+  }).catch(e=>{out.innerHTML=`<span style="color:var(--red)">Error: ${e.message}</span>`;btn.disabled=false;btn.textContent='Ask Claude →';});
+}
+</script>
+</body>
+</html>

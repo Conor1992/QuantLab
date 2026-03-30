@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GANs — CostelloeLabs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --green:#1a4a3a;--green-bg:#e8f0ed;--gold:#b8960c;--gold-bg:#fdf6e3;
+      --red:#c0392b;--red-bg:#fdf0ee;--blue:#1a3a6b;--blue-bg:#eef2f8;
+      --purple:#6c3483;--teal:#0097a7;--orange:#e67e22;--pink:#c0392b;
+      --text:#111;--muted:#555;--faint:#999;--border:#e0e0e0;
+      --bg:#fff;--off:#f7f7f5;--radius:6px;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);}
+
+    nav{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px;padding:0 32px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;background:var(--bg);}
+    .nav-logo{font-weight:800;font-size:17px;color:var(--green);text-decoration:none;letter-spacing:-.01em;white-space:nowrap;}
+    .nav-logo span{color:var(--gold);}
+    .nav-rows{display:flex;flex-direction:column;gap:0;overflow:hidden;}
+    .nav-row{display:flex;align-items:center;gap:1px;padding:5px 0;border-bottom:1px solid var(--border);}
+    .nav-row:last-child{border-bottom:none;}
+    .nav-row-label{font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);padding:0 10px 0 0;min-width:36px;}
+    .nav-link{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:500;color:var(--muted);text-decoration:none;padding:3px 8px;border-radius:4px;border:1px solid transparent;transition:all .12s;white-space:nowrap;}
+    .nav-link:hover{color:var(--green);background:var(--green-bg);border-color:#c0d8cf;}
+    .nav-link.active{color:var(--green);background:var(--green-bg);border-color:#c0d8cf;font-weight:700;}
+    .nav-link.ml.active{color:var(--blue);background:var(--blue-bg);border-color:#b0c4de;font-weight:700;}
+    .nav-right{display:flex;justify-content:flex-end;white-space:nowrap;}
+    .nav-home{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);text-decoration:none;}
+    .nav-home:hover{color:var(--green);}
+
+    .page{max-width:1200px;margin:0 auto;padding:36px 48px 80px;}
+    .eyebrow{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:6px;}
+    .page-title{font-size:clamp(22px,3vw,36px);font-weight:900;letter-spacing:-.03em;margin-bottom:8px;}
+    .page-sub{font-size:13px;color:var(--muted);line-height:1.6;max-width:640px;margin-bottom:28px;}
+
+    .run-row{display:flex;gap:10px;align-items:center;margin-bottom:16px;}
+    .run-btn{font-family:'Inter',sans-serif;font-size:13px;font-weight:700;background:var(--green);color:#fff;border:none;padding:10px 22px;border-radius:var(--radius);cursor:pointer;transition:all .15s;}
+    .run-btn:hover{background:#0f2d24;}
+    .run-btn:disabled{background:var(--border);color:var(--faint);cursor:not-allowed;}
+    .run-status{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--faint);}
+    .loading-bar{height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:28px;display:none;}
+    .loading-fill{height:100%;background:var(--purple);animation:load 1.8s ease-in-out infinite;}
+    @keyframes load{0%{width:0;margin-left:0}50%{width:60%;margin-left:20%}100%{width:0;margin-left:100%}}
+
+    /* Model sections */
+    .section{margin-bottom:44px;}
+    .sec-hdr{display:flex;align-items:flex-start;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:2px solid var(--border);}
+    .sec-num{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:#fff;padding:4px 10px;border-radius:3px;white-space:nowrap;margin-top:3px;}
+    .sec-title{font-size:18px;font-weight:900;letter-spacing:-.02em;margin-bottom:3px;}
+    .sec-sub{font-size:13px;color:var(--muted);line-height:1.5;}
+
+    /* Explainer boxes */
+    .eb{border-radius:var(--radius);padding:16px 20px;margin-bottom:16px;border:1px solid;border-left:4px solid;}
+    .eb-purple{background:#f5f0fa;border-color:#c8a8e0;border-left-color:var(--purple);}
+    .eb-blue{background:var(--blue-bg);border-color:#b0c4de;border-left-color:var(--blue);}
+    .eb-green{background:var(--green-bg);border-color:#c0d8cf;border-left-color:var(--green);}
+    .eb-gold{background:var(--gold-bg);border-color:#e8d08a;border-left-color:var(--gold);}
+    .eb-red{background:var(--red-bg);border-color:#f0c8c4;border-left-color:var(--red);}
+    .eb-teal{background:#e0f5f7;border-color:#a0d8de;border-left-color:var(--teal);}
+    .eb-label{font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;margin-bottom:6px;}
+    .eb-purple .eb-label{color:var(--purple);}.eb-blue .eb-label{color:var(--blue);}
+    .eb-green .eb-label{color:var(--green);}.eb-gold .eb-label{color:var(--gold);}
+    .eb-red .eb-label{color:var(--red);}.eb-teal .eb-label{color:var(--teal);}
+    .eb-title{font-size:13px;font-weight:800;margin-bottom:6px;}
+    .eb-text{font-size:13px;color:var(--muted);line-height:1.7;}
+    .eb-formula{font-family:'JetBrains Mono',monospace;font-size:12px;background:rgba(0,0,0,.04);border-radius:3px;padding:8px 12px;margin:8px 0;}
+
+    /* Stats */
+    .stats-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;}
+    .stat-chip{background:var(--off);border:1px solid var(--border);border-radius:var(--radius);padding:8px 14px;}
+    .sc-label{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-bottom:3px;}
+    .sc-val{font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:700;color:var(--green);}
+    .sc-val.r{color:var(--red);}.sc-val.b{color:var(--blue);}.sc-val.p{color:var(--purple);}.sc-val.g{color:var(--gold);}
+
+    /* Charts */
+    .chart-card{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:14px;}
+    .chart-ttl{font-size:13px;font-weight:800;letter-spacing:-.01em;margin-bottom:3px;}
+    .chart-guide{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-bottom:14px;line-height:1.6;}
+    .charts-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+    .charts-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px;}
+
+    /* Regime badges */
+    .regime-strip{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;}
+    .rbadge{font-family:'JetBrains Mono',monospace;font-size:12px;padding:6px 14px;border-radius:999px;border:1.5px solid;}
+    .rb-bull{color:var(--green);background:var(--green-bg);border-color:#c0d8cf;}
+    .rb-bear{color:var(--gold);background:var(--gold-bg);border-color:#e8d08a;}
+    .rb-crash{color:var(--red);background:var(--red-bg);border-color:#f0c8c4;}
+
+    /* AI */
+    .ai-strip{display:flex;align-items:center;gap:10px;background:var(--off);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;margin-bottom:16px;}
+    .ai-strip-label{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);flex:1;}
+    .ai-mini-btn{font-family:'JetBrains Mono',monospace;font-size:11px;background:var(--purple);color:#fff;border:none;padding:6px 14px;border-radius:999px;cursor:pointer;transition:all .15s;white-space:nowrap;}
+    .ai-mini-btn:hover{background:#4a2360;}
+    .ai-mini-btn:disabled{background:var(--border);color:var(--faint);cursor:not-allowed;}
+    .ai-output{font-size:13px;line-height:1.8;color:var(--text);padding:14px 0 4px;display:none;}
+    .ai-cursor{display:inline-block;width:2px;height:1em;background:var(--purple);margin-left:2px;animation:blink .7s ease-in-out infinite;vertical-align:text-bottom;}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+
+    @media(max-width:960px){
+      nav{padding:0 16px;}.nav-centre{display:none;}
+      .page{padding:20px 16px 60px;}
+      .charts-2,.charts-3{grid-template-columns:1fr;}
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">Costelloe<span>Labs</span></a>
+  <div class="nav-rows">
+    <div class="nav-row">
+      <span class="nav-row-label">Apps</span>
+      <a class="nav-link" href="/dashboard">RTR</a>
+    <a class="nav-link" href="/yield-curve">Yield Curve</a>
+    <a class="nav-link" href="/vol-surface">Vol Surface</a>
+    <a class="nav-link" href="/factor-analyzer">Factor</a>
+    <a class="nav-link" href="/correlations">Correlations</a>
+    <a class="nav-link" href="/momentum">Momentum</a>
+    <a class="nav-link" href="/monte-carlo">Monte Carlo</a>
+    <a class="nav-link" href="/vol-targeting">Vol Target</a>
+    </div>
+    <div class="nav-row">
+      <span class="nav-row-label">ML</span>
+      <a class="nav-link ml" href="/time-series">Time Series</a>
+    <a class="nav-link ml" href="/bayesian-ml">Bayesian</a>
+    <a class="nav-link ml" href="/random-forest">Random Forest</a>
+    <a class="nav-link ml" href="/boosting">Boosting</a>
+    <a class="nav-link ml" href="/unsupervised">Unsupervised</a>
+    <a class="nav-link ml" href="/autoencoders">Autoencoders</a>
+    <a class="nav-link ml active" href="/gans">GANs</a>
+    </div>
+  </div>
+  <div class="nav-right"><a class="nav-home" href="/">← All Apps</a></div>
+</nav>
+
+<div class="page">
+  <div class="eyebrow">// ML-07 — Generative Models</div>
+  <h1 class="page-title">GANs for Synthetic Financial Time Series</h1>
+  <p class="page-sub">Four GAN architectures built from scratch in numpy — no PyTorch, no TensorFlow. Trained on real SPY, TLT and GLD returns. The synthetic data is evaluated against real data on distribution shape, tail risk, autocorrelation structure and volatility clustering.</p>
+
+  <div class="run-row">
+    <button class="run-btn" id="run-btn" onclick="runGANs()">▶ Train All Four GANs</button>
+    <div class="run-status" id="run-status">Trains 4 models × 300 epochs — ~30–60 seconds</div>
+  </div>
+  <div class="loading-bar" id="loading-bar"><div class="loading-fill"></div></div>
+
+  <div id="results" style="display:none">
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- OVERVIEW: GAN FUNDAMENTALS                  -->
+  <!-- ═══════════════════════════════════════════ -->
+  <div class="section">
+    <div class="sec-hdr">
+      <span class="sec-num" style="background:var(--purple)">Concept</span>
+      <div>
+        <div class="sec-title">What is a GAN and Why Use It for Finance?</div>
+        <div class="sec-sub">Generator vs discriminator · adversarial training · financial stylised facts</div>
+      </div>
+    </div>
+
+    <div class="eb eb-purple">
+      <div class="eb-label">// The GAN idea</div>
+      <div class="eb-title">A forger and a detective, locked in an arms race</div>
+      <p class="eb-text">A GAN has two neural networks competing against each other. The <strong>Generator</strong> takes random noise and tries to produce data that looks real. The <strong>Discriminator</strong> takes data and tries to tell whether it's real or generated. Each one gets better by trying to fool the other.</p>
+      <div class="eb-formula">min_G max_D  E[log D(x)] + E[log(1 − D(G(z)))]</div>
+      <p class="eb-text">At equilibrium, the generator produces samples indistinguishable from real data — the discriminator is stuck at 50/50 (random guessing). For financial data, this means synthetic returns that share the same statistical fingerprint as real returns.</p>
+    </div>
+
+    <div class="eb eb-blue">
+      <div class="eb-label">// Why financial data is hard</div>
+      <div class="eb-title">Real returns have five statistical fingerprints a GAN must capture</div>
+      <p class="eb-text"><strong>1. Fat tails:</strong> crashes happen far more often than a Gaussian predicts. VaR models using normal distributions systematically underestimate tail risk.</p>
+      <p class="eb-text" style="margin-top:6px"><strong>2. Negative skewness:</strong> losses are larger than gains. Markets fall faster than they rise.</p>
+      <p class="eb-text" style="margin-top:6px"><strong>3. Volatility clustering:</strong> large moves follow large moves. The ACF of squared returns is strongly positive even when the ACF of returns itself is near zero.</p>
+      <p class="eb-text" style="margin-top:6px"><strong>4. Near-zero autocorrelation in returns:</strong> if returns were predictable, traders would arb it away.</p>
+      <p class="eb-text" style="margin-top:6px"><strong>5. Leverage effect:</strong> negative returns increase future volatility more than positive returns of the same size.</p>
+    </div>
+
+    <!-- Stats comparison -->
+    <div class="stats-row" id="overview-stats"></div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude: what do GANs offer for synthetic finance data vs traditional simulation?</div>
+      <button class="ai-mini-btn" id="ai-overview-btn" onclick="askClaude('overview')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-overview-out"></div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- MODEL 1+2: FINGEN vs WGAN                   -->
+  <!-- ═══════════════════════════════════════════ -->
+  <div class="section">
+    <div class="sec-hdr">
+      <span class="sec-num" style="background:var(--blue)">Models 1 + 2</span>
+      <div>
+        <div class="sec-title">FinGAN vs WGAN — Standard vs Wasserstein Training</div>
+        <div class="sec-sub">Same architecture, different loss function · mode collapse vs stable convergence</div>
+      </div>
+    </div>
+
+    <div class="eb eb-gold">
+      <div class="eb-label">// The mode collapse problem</div>
+      <div class="eb-title">Vanilla GAN often gets stuck generating only a few types of output</div>
+      <p class="eb-text">The standard GAN loss uses cross-entropy. When the discriminator becomes too good too quickly, its gradients vanish — the generator gets no useful signal and collapses to producing one type of output (e.g. only small positive returns). This is <strong>mode collapse</strong>: the generator ignores most of the real distribution.</p>
+      <p class="eb-text" style="margin-top:8px">For financial data this means the GAN might generate only calm, mean-reverting returns and completely miss crash dynamics — exactly the tail events we care most about.</p>
+    </div>
+
+    <div class="eb eb-teal">
+      <div class="eb-label">// WGAN: Wasserstein distance instead of cross-entropy</div>
+      <div class="eb-title">A better measure of distance between distributions that doesn't vanish</div>
+      <p class="eb-text">The Wasserstein-1 distance (Earth Mover's Distance) measures how much "earth" you'd need to move to reshape one distribution into another. It provides meaningful gradients even when the real and fake distributions don't overlap — which is exactly the situation early in GAN training.</p>
+      <div class="eb-formula">W(P_r, P_g) = inf_{γ∈Π} E[(x,y)~γ] [||x − y||]<br/>Critic loss = −E[D(x_real)] + E[D(x_fake)]  (no sigmoid, no log)</div>
+      <p class="eb-text"><strong>Weight clipping</strong> (clip all critic weights to [−0.05, 0.05]) enforces the Lipschitz constraint required for the Wasserstein distance to be valid. In practice WGAN-GP (gradient penalty) is more common — it replaces clipping with a penalty term — but weight clipping is simpler and sufficient for demonstration.</p>
+    </div>
+
+    <div class="charts-2">
+      <div class="chart-card">
+        <div class="chart-ttl">Return Distribution — Real vs Synthetic</div>
+        <div class="chart-guide">
+          <strong>Dark line</strong> = real SPY returns ·
+          <strong>Blue</strong> = FinGAN synthetic ·
+          <strong>Gold</strong> = WGAN synthetic ·
+          A good GAN matches the peak height, tail width and asymmetry of the real distribution.
+          If synthetic is too narrow → mode collapse. Too wide → unstable training.
+        </div>
+        <canvas id="dist-chart" style="height:260px"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-ttl">Training Loss Curves — Generator &amp; Discriminator</div>
+        <div class="chart-guide">
+          <strong>Solid</strong> = Generator loss · <strong>Dashed</strong> = Discriminator/Critic loss ·
+          Healthy GAN training: both losses oscillate and neither goes to zero.
+          WGAN critic loss should increase early (critic learning) then stabilise.
+          Vanilla GAN D loss near zero = discriminator too strong → G gradient vanishes.
+        </div>
+        <canvas id="loss-chart" style="height:260px"></canvas>
+      </div>
+    </div>
+
+    <!-- Tail stats comparison table -->
+    <div class="chart-card">
+      <div class="chart-ttl" style="margin-bottom:10px">Tail Risk Comparison — Real vs Synthetic</div>
+      <table id="tail-table" style="width:100%;border-collapse:collapse;font-family:'JetBrains Mono',monospace;font-size:12px;">
+        <thead><tr id="tail-head" style="border-bottom:2px solid var(--border)"></tr></thead>
+        <tbody id="tail-body"></tbody>
+      </table>
+    </div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude: why does WGAN produce more stable training and better tail coverage?</div>
+      <button class="ai-mini-btn" id="ai-wgan-btn" onclick="askClaude('wgan')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-wgan-out"></div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- MODEL 3: CONDITIONAL GAN                    -->
+  <!-- ═══════════════════════════════════════════ -->
+  <div class="section">
+    <div class="sec-hdr">
+      <span class="sec-num" style="background:var(--red)">Model 3</span>
+      <div>
+        <div class="sec-title">Conditional GAN — Regime-Conditioned Scenario Generation</div>
+        <div class="sec-sub">Generate bull / bear / crash scenarios on demand · VIX-based regime labelling</div>
+      </div>
+    </div>
+
+    <div class="eb eb-red">
+      <div class="eb-label">// How conditioning works</div>
+      <div class="eb-title">Feed the regime label into both generator and discriminator as extra input</div>
+      <p class="eb-text">A conditional GAN adds a label <em>c</em> to both networks. The generator receives [noise, c] and must produce data that looks like class <em>c</em>. The discriminator receives [data, c] and must judge whether data belongs to class <em>c</em>. The adversarial game now plays out separately for each class.</p>
+      <div class="eb-formula">G(z, c) → synthetic return in regime c<br/>D(x, c) → P(x is real | given regime c)</div>
+      <p class="eb-text">We label each day as <strong>bull</strong> (VIX &lt; 20, positive trend), <strong>bear</strong> (VIX &gt; 25 or negative trend), or <strong>crash</strong> (VIX &gt; 35 or 5-day return &lt; −7%). At inference, we choose the regime and generate as many scenarios as we want.</p>
+    </div>
+
+    <div class="regime-strip" id="regime-strip"></div>
+
+    <div class="chart-card">
+      <div class="chart-ttl">Synthetic Returns by Regime — Bull / Bear / Crash</div>
+      <div class="chart-guide">
+        Three distributions generated by conditioning the GAN on different regime labels.
+        <strong>Green = Bull</strong>: tight distribution, slight positive skew, small tails.
+        <strong>Gold = Bear</strong>: shifted left, wider spread.
+        <strong>Red = Crash</strong>: fat left tail — the GAN has learned crash dynamics.
+        The separation between these three curves tells you how well the conditioning is working.
+      </div>
+      <canvas id="regime-chart" style="height:260px"></canvas>
+    </div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude: how would a risk manager use synthetic crash scenarios in practice?</div>
+      <button class="ai-mini-btn" id="ai-cgan-btn" onclick="askClaude('cgan')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-cgan-out"></div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- MODEL 4: TIMEGAN                            -->
+  <!-- ═══════════════════════════════════════════ -->
+  <div class="section">
+    <div class="sec-hdr">
+      <span class="sec-num" style="background:var(--teal)">Model 4</span>
+      <div>
+        <div class="sec-title">TimeGAN — Multi-Asset Sequential Generation</div>
+        <div class="sec-sub">SPY + TLT + GLD · 20-day window sequences · autocorrelation structure preservation</div>
+      </div>
+    </div>
+
+    <div class="eb eb-teal">
+      <div class="eb-label">// Why sequences matter</div>
+      <div class="eb-title">Single-step GANs destroy temporal structure — TimeGAN fixes this</div>
+      <p class="eb-text">A standard GAN generates one return at a time, independently. But real financial returns have <strong>temporal dependencies</strong>: vol clustering means today's large return makes tomorrow's return more likely to be large too. If you generate returns independently and stack them, you lose this structure entirely.</p>
+      <p class="eb-text" style="margin-top:8px">TimeGAN (Yoon et al. 2019) generates full sequences of length T at once. The generator receives noise and outputs a complete path — it learns to match both the cross-sectional distribution <em>and</em> the temporal dynamics simultaneously. Our implementation captures the key adversarial component: the discriminator judges entire sequences, not individual steps.</p>
+    </div>
+
+    <div class="eb eb-green">
+      <div class="eb-label">// What autocorrelation tells us</div>
+      <div class="eb-title">Two ACF charts reveal everything about temporal structure preservation</div>
+      <p class="eb-text"><strong>ACF of returns</strong> (left): should be near zero at all lags for a realistic market. Strong positive autocorrelation in returns = momentum model. Strong negative = mean reversion model. Real SPY is close to zero — a good GAN should match this.</p>
+      <p class="eb-text" style="margin-top:8px"><strong>ACF of squared returns</strong> (right): this should be strongly positive. Squared returns proxy for realised variance — the fact that their autocorrelation is positive is the mathematical signature of <strong>volatility clustering</strong>. This is the hard part for GANs to get right. If the synthetic ACF(r²) is near zero, the GAN has failed to learn vol clustering.</p>
+    </div>
+
+    <div class="charts-2">
+      <div class="chart-card">
+        <div class="chart-ttl">Simulated Price Paths — TimeGAN (20-day windows)</div>
+        <div class="chart-guide">
+          50 synthetic sequences of 20 days, generated by TimeGAN.
+          Each path starts at 100 and evolves using cumulative synthetic returns.
+          A good TimeGAN: paths spread realistically without exploding.
+          <strong>Wide fan</strong> = realistic uncertainty. <strong>All paths similar</strong> = mode collapse.
+        </div>
+        <canvas id="timegan-paths" style="height:260px"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-ttl">Autocorrelation of Returns — Real vs All Models</div>
+        <div class="chart-guide">
+          <strong>ACF should be near zero</strong> at all lags — dashed line at zero.
+          Spikes above/below indicate predictability (which real markets mostly eliminate).
+          All four models should produce near-zero ACF to be realistic.
+          Deviations show which model introduces spurious momentum or mean-reversion.
+        </div>
+        <canvas id="acf-returns" style="height:260px"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-ttl">Autocorrelation of Squared Returns — Vol Clustering Test</div>
+      <div class="chart-guide">
+        <strong>This is the key test.</strong> ACF of r² should be strongly positive (typically 0.05–0.25) and decay slowly.
+        This is the statistical signature of GARCH-like vol clustering in real financial data.
+        <strong>If a GAN's ACF(r²) is near zero</strong>, it has generated returns as if each day is independent — it has failed to learn that turbulent periods cluster together.
+        The best GAN is the one whose ACF(r²) most closely tracks the real data's profile.
+      </div>
+      <canvas id="acf-sq" style="height:240px"></canvas>
+    </div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude: why is preserving autocorrelation structure critical for stress testing?</div>
+      <button class="ai-mini-btn" id="ai-timegan-btn" onclick="askClaude('timegan')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-timegan-out"></div>
+  </div>
+
+  </div><!-- /results -->
+</div>
+
+<script>
+let R = null;
+let charts = {};
+
+async function runGANs() {
+  const btn=document.getElementById('run-btn'), status=document.getElementById('run-status');
+  const bar=document.getElementById('loading-bar');
+  btn.disabled=true; btn.textContent='⏳ Training GANs...';
+  status.textContent='Training 4 models × 300 epochs on SPY/TLT/GLD — ~30–60 seconds...';
+  bar.style.display='block';
+  try {
+    const res  = await fetch('/api/gans/run',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    const json = await res.json();
+    if (json.error) throw new Error(json.error);
+    R = json;
+    renderAll();
+    status.textContent=`Done · ${R.run_date} · ${R.n_real} real observations · ${R.n_epochs} epochs`;
+    btn.disabled=false; btn.textContent='↺ Re-train';
+  } catch(e) {
+    status.textContent='Error: '+e.message; status.style.color='var(--red)';
+    btn.disabled=false; btn.textContent='▶ Train All Four GANs';
+  }
+  bar.style.display='none';
+}
+
+function renderAll() {
+  document.getElementById('results').style.display='block';
+  renderOverviewStats();
+  renderDistributions();
+  renderLossCurves();
+  renderTailTable();
+  renderRegimes();
+  renderTimeGAN();
+  renderACF();
+}
+
+// ── Overview stats ──────────────────────────────────────────────────────────
+function renderOverviewStats() {
+  const rs=R.real_stats, fs=R.fingen_stats, ws=R.wgan_stats;
+  document.getElementById('overview-stats').innerHTML=[
+    {l:'Real Std (%)',     v:rs.std,           cls:''},
+    {l:'Real Skewness',    v:rs.skewness,      cls:rs.skewness<0?'r':''},
+    {l:'Real Kurtosis',    v:rs.kurtosis,      cls:rs.kurtosis>3?'r':''},
+    {l:'Real VaR 95%',    v:rs.var_95+'%',    cls:'r'},
+    {l:'FinGAN VaR 95%',  v:fs.var_95+'%',    cls:Math.abs(fs.var_95-rs.var_95)<0.5?'':'g'},
+    {l:'WGAN VaR 95%',   v:ws.var_95+'%',    cls:Math.abs(ws.var_95-rs.var_95)<0.5?'':'g'},
+  ].map(s=>`<div class="stat-chip"><div class="sc-label">${s.l}</div><div class="sc-val ${s.cls||''}">${s.v}</div></div>`).join('');
+}
+
+// ── Distribution chart ──────────────────────────────────────────────────────
+function renderDistributions() {
+  destroyChart('dist');
+  const rh=R.real_histogram, fh=R.fingen_histogram, wh=R.wgan_histogram;
+  charts['dist']=new Chart(document.getElementById('dist-chart'),{type:'line',
+    data:{labels:rh.bins.map(v=>(v*100).toFixed(2)),datasets:[
+      {label:'Real SPY',  data:rh.counts, borderColor:'#111',     borderWidth:2,   pointRadius:0,fill:false,tension:0.3},
+      {label:'FinGAN',    data:fh.counts, borderColor:'#1a3a6b',  borderWidth:1.5, pointRadius:0,fill:false,tension:0.3},
+      {label:'WGAN',      data:wh.counts, borderColor:'#b8960c',  borderWidth:1.5, pointRadius:0,fill:false,tension:0.3,borderDash:[4,3]},
+    ]},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{title:i=>`Return: ${i[0].label}%`,label:c=>`  ${c.dataset.label}: ${c.parsed.y}`}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:9},maxTicksLimit:12},
+          title:{display:true,text:'Daily Return (%)',color:'#999',font:{family:'JetBrains Mono',size:10}}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+          title:{display:true,text:'Count',color:'#999',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+// ── Loss curves ─────────────────────────────────────────────────────────────
+function renderLossCurves() {
+  destroyChart('loss');
+  const tc=R.training_curves;
+  charts['loss']=new Chart(document.getElementById('loss-chart'),{type:'line',
+    data:{labels:tc.epochs,datasets:[
+      {label:'FinGAN G', data:tc.fingen_g, borderColor:'#1a3a6b', borderWidth:2,  pointRadius:3,fill:false},
+      {label:'FinGAN D', data:tc.fingen_d, borderColor:'#1a3a6b', borderWidth:1.5,pointRadius:3,fill:false,borderDash:[4,3]},
+      {label:'WGAN G',   data:tc.wgan_g,   borderColor:'#b8960c', borderWidth:2,  pointRadius:3,fill:false},
+      {label:'WGAN D',   data:tc.wgan_d,   borderColor:'#b8960c', borderWidth:1.5,pointRadius:3,fill:false,borderDash:[4,3]},
+    ]},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y?.toFixed(4)}`}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+          title:{display:true,text:'Epoch',color:'#999',font:{family:'JetBrains Mono',size:10}}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+          title:{display:true,text:'Loss',color:'#999',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+// ── Tail table ───────────────────────────────────────────────────────────────
+function renderTailTable() {
+  const models=[
+    {name:'Real SPY',  s:R.real_stats,    col:'var(--text)'},
+    {name:'FinGAN',    s:R.fingen_stats,  col:'var(--blue)'},
+    {name:'WGAN',      s:R.wgan_stats,    col:'var(--gold)'},
+  ];
+  const metrics=[
+    {k:'std',      l:'Std Dev (%)'},
+    {k:'skewness', l:'Skewness'},
+    {k:'kurtosis', l:'Kurtosis'},
+    {k:'var_95',   l:'VaR 95% (%)'},
+    {k:'cvar_95',  l:'CVaR 95% (%)'},
+    {k:'min',      l:'Min Return (%)'},
+  ];
+  document.getElementById('tail-head').innerHTML=`<th style="padding:8px 14px;text-align:left;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)">Metric</th>`+
+    models.map(m=>`<th style="padding:8px 14px;font-size:10px;color:${m.col};font-weight:700">${m.name}</th>`).join('');
+  document.getElementById('tail-body').innerHTML=metrics.map(mt=>`<tr style="border-bottom:1px solid var(--off)">
+    <td style="padding:7px 14px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--faint)">${mt.l}</td>
+    ${models.map(m=>`<td style="padding:7px 14px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;color:${m.col}">${m.s[mt.k]}</td>`).join('')}
+  </tr>`).join('');
+}
+
+// ── Regime strip + CGAN chart ────────────────────────────────────────────────
+function renderRegimes() {
+  const rc=R.regime_counts;
+  const total=rc.bull+rc.bear+rc.crash;
+  document.getElementById('regime-strip').innerHTML=`
+    <div class="rbadge rb-bull">▲ Bull: ${rc.bull} days (${(rc.bull/total*100).toFixed(1)}%)</div>
+    <div class="rbadge rb-bear">— Bear: ${rc.bear} days (${(rc.bear/total*100).toFixed(1)}%)</div>
+    <div class="rbadge rb-crash">▼ Crash: ${rc.crash} days (${(rc.crash/total*100).toFixed(1)}%)</div>`;
+
+  const cg=R.cgan;
+  if(!cg) return;
+  const mkHist=(vals,n=50)=>{
+    const arr=vals.map(v=>v*100);
+    const mn=Math.min(...arr), mx=Math.max(...arr);
+    const bw=(mx-mn)/n||0.1;
+    const counts=new Array(n).fill(0);
+    arr.forEach(v=>{const i=Math.min(Math.floor((v-mn)/bw),n-1);if(i>=0)counts[i]++;});
+    const bins=Array.from({length:n},(_,i)=>+(mn+(i+0.5)*bw).toFixed(3));
+    return {bins,counts};
+  };
+  const bh=mkHist(cg.synth_bull), bearh=mkHist(cg.synth_bear), crh=mkHist(cg.synth_crash);
+  destroyChart('regime');
+  charts['regime']=new Chart(document.getElementById('regime-chart'),{type:'line',
+    data:{labels:bh.bins.map(v=>v.toFixed(2)),datasets:[
+      {label:'Bull regime',  data:bh.counts,   borderColor:'#1a4a3a',backgroundColor:'rgba(26,74,58,0.1)',  borderWidth:2,pointRadius:0,fill:true,tension:0.3},
+      {label:'Bear regime',  data:bearh.counts, borderColor:'#b8960c',backgroundColor:'rgba(184,150,12,0.1)',borderWidth:2,pointRadius:0,fill:true,tension:0.3},
+      {label:'Crash regime', data:crh.counts,   borderColor:'#c0392b',backgroundColor:'rgba(192,57,43,0.1)',borderWidth:2,pointRadius:0,fill:true,tension:0.3},
+    ]},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y}`}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:9},maxTicksLimit:12},
+          title:{display:true,text:'Daily Return (%)',color:'#999',font:{family:'JetBrains Mono',size:10}}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+// ── TimeGAN paths ───────────────────────────────────────────────────────────
+function renderTimeGAN() {
+  const tg=R.timegan;
+  if(!tg||!tg.sample_paths) return;
+  const paths=tg.sample_paths.slice(0,30);
+  const T=paths[0]?.length||20;
+  const timeAxis=Array.from({length:T},(_,i)=>`Day ${i+1}`);
+  destroyChart('tgpaths');
+  charts['tgpaths']=new Chart(document.getElementById('timegan-paths'),{type:'line',
+    data:{labels:timeAxis,datasets:paths.map((p,i)=>({
+      label:i===0?'TimeGAN paths':null,
+      data:p.reduce((acc,r)=>{acc.push((acc[acc.length-1]||100)*(1+r));return acc;},[100]).slice(1),
+      borderColor:'rgba(0,151,167,0.3)',borderWidth:1,pointRadius:0,fill:false,tension:0.2,
+    }))},
+    options:{responsive:true,plugins:{legend:{display:false},tooltip:{enabled:false}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+          title:{display:true,text:'Price (indexed to 100)',color:'#999',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+// ── ACF charts ──────────────────────────────────────────────────────────────
+function renderACF() {
+  const lags=Array.from({length:20},(_,i)=>i+1);
+  const zeroLine=lags.map(()=>0);
+
+  // ACF of returns
+  destroyChart('acfr');
+  charts['acfr']=new Chart(document.getElementById('acf-returns'),{type:'line',
+    data:{labels:lags,datasets:[
+      {label:'Real SPY',  data:R.real_acf,    borderColor:'#111',    borderWidth:2,  pointRadius:3,fill:false},
+      {label:'FinGAN',    data:R.fingen_acf,  borderColor:'#1a3a6b', borderWidth:1.5,pointRadius:2,fill:false},
+      {label:'WGAN',      data:R.wgan_acf,    borderColor:'#b8960c', borderWidth:1.5,pointRadius:2,fill:false,borderDash:[4,3]},
+      {label:'TimeGAN',   data:R.timegan_acf, borderColor:'#0097a7', borderWidth:1.5,pointRadius:2,fill:false,borderDash:[2,2]},
+      {label:'Zero',      data:zeroLine,      borderColor:'rgba(0,0,0,0.1)',borderWidth:1,pointRadius:0,fill:false},
+    ]},
+    options:acfOpts('ACF of Returns (should be ≈ 0)')
+  });
+
+  // ACF of squared returns
+  destroyChart('acfsq');
+  charts['acfsq']=new Chart(document.getElementById('acf-sq'),{type:'line',
+    data:{labels:lags,datasets:[
+      {label:'Real SPY',  data:R.real_acf_sq,   borderColor:'#111',    borderWidth:2.5,pointRadius:3,fill:false},
+      {label:'FinGAN',    data:R.fingen_acf_sq, borderColor:'#1a3a6b', borderWidth:1.5,pointRadius:2,fill:false},
+      {label:'WGAN',      data:R.wgan_acf_sq,   borderColor:'#b8960c', borderWidth:1.5,pointRadius:2,fill:false,borderDash:[4,3]},
+      {label:'Zero',      data:zeroLine,        borderColor:'rgba(0,0,0,0.1)',borderWidth:1,pointRadius:0,fill:false},
+    ]},
+    options:acfOpts('ACF of Squared Returns (vol clustering — should be positive and decaying)')
+  });
+}
+
+function acfOpts(title) {
+  return {responsive:true,interaction:{mode:'index',intersect:false},
+    plugins:{
+      legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8},
+        filter:i=>i.label!=='Zero'},
+      tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,bodyFont:{family:'JetBrains Mono',size:11},
+        callbacks:{label:c=>c.dataset.label!=='Zero'?`  ${c.dataset.label}: ${c.parsed.y?.toFixed(4)}`:null}}
+    },
+    scales:{
+      x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+        title:{display:true,text:'Lag (days)',color:'#999',font:{family:'JetBrains Mono',size:10}}},
+      y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+        title:{display:true,text:title,color:'#999',font:{family:'JetBrains Mono',size:10}}}
+    }
+  };
+}
+
+function destroyChart(id){if(charts[id]){charts[id].destroy();delete charts[id];}}
+
+// ── Ask Claude ───────────────────────────────────────────────────────────────
+function askClaude(section) {
+  if(!R) return;
+  const ids={overview:'ai-overview',wgan:'ai-wgan',cgan:'ai-cgan',timegan:'ai-timegan'};
+  const id=ids[section];
+  const btn=document.getElementById(id+'-btn');
+  const out=document.getElementById(id+'-out');
+  btn.disabled=true; btn.textContent='Writing...';
+  out.style.display='block'; out.innerHTML='<span class="ai-cursor"></span>';
+  let text='';
+  fetch('/api/gans/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({section,result:R})})
+  .then(res=>{
+    const reader=res.body.getReader(),dec=new TextDecoder();
+    function pump(){reader.read().then(({done,value})=>{
+      if(done) return;
+      dec.decode(value).split('\n').forEach(line=>{
+        if(!line.startsWith('data: ')) return;
+        const chunk=line.slice(6);
+        if(chunk==='[DONE]'){btn.disabled=false;btn.textContent='↺ Ask Again';const c=out.querySelector('.ai-cursor');if(c)c.remove();return;}
+        if(chunk.startsWith('[ERROR]')){out.innerHTML=`<span style="color:var(--red)">${chunk.replace('[ERROR] ','')}</span>`;btn.disabled=false;btn.textContent='Ask Claude →';return;}
+        text+=chunk.replace(/\|\|/g,'\n');
+        out.innerHTML=text.split('\n\n').filter(p=>p.trim()).map(p=>`<p style="margin-bottom:10px">${p.replace(/\n/g,'<br>')}</p>`).join('')+'<span class="ai-cursor"></span>';
+      });
+      pump();
+    });}
+    pump();
+  }).catch(e=>{out.innerHTML=`<span style="color:var(--red)">Error: ${e.message}</span>`;btn.disabled=false;btn.textContent='Ask Claude →';});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CostelloeLabs — Quant Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --green:#1a4a3a; --green-dark:#0f2d24; --green-bg:#e8f0ed;
+      --gold:#b8960c; --gold-light:#fdf6e3;
+      --text:#111; --muted:#555; --faint:#999;
+      --border:#e0e0e0; --bg:#fff; --off:#f7f7f5;
+      --red:#c0392b; --blue:#1a3a6b; --purple:#6c3483;
+      --radius:6px;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+
+    nav {
+      display:grid;
+      grid-template-columns:1fr auto 1fr;
+      align-items:center;
+      padding:0 48px; height:64px;
+      border-bottom:1px solid var(--border);
+      background:var(--bg);
+      position:sticky; top:0; z-index:100;
+    }
+    .nav-logo { font-weight:800; font-size:18px; color:var(--green); text-decoration:none; letter-spacing:-.01em; justify-self:start; }
+    .nav-logo span { color:var(--gold); }
+    .nav-centre { justify-self:center; display:flex; align-items:center; gap:8px; }
+    .nav-centre-label {
+      font-family:'JetBrains Mono',monospace; font-size:13px; font-weight:600;
+      color:var(--text); letter-spacing:.04em;
+    }
+    .nav-centre-sep { width:1px; height:16px; background:var(--border); }
+    .nav-centre-sub {
+      font-family:'JetBrains Mono',monospace; font-size:10px;
+      color:var(--faint); letter-spacing:.1em; text-transform:uppercase;
+    }
+    .nav-right { justify-self:end; }
+    .nav-back { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--faint); text-decoration:none; transition:color .15s; }
+    .nav-back:hover { color:var(--green); }
+
+    .grid-bg { position:absolute; inset:0; opacity:.04; pointer-events:none;
+      background-image:linear-gradient(#1a4a3a 1px,transparent 1px),linear-gradient(90deg,#1a4a3a 1px,transparent 1px);
+      background-size:60px 60px; }
+
+    .hero { position:relative; overflow:hidden; padding:72px 48px 56px; max-width:1100px; margin:0 auto; }
+    .eyebrow { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); margin-bottom:14px; }
+    .hero h1 { font-size:clamp(32px,4.5vw,54px); font-weight:900; letter-spacing:-.03em; line-height:1.05; margin-bottom:14px; }
+    .hero-desc { font-size:16px; color:var(--muted); line-height:1.7; max-width:580px; margin-bottom:32px; }
+    .pills { display:flex; flex-wrap:wrap; gap:10px; }
+    .pill { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:500; color:var(--gold); border:1.5px solid var(--gold); border-radius:999px; padding:5px 14px; }
+
+    /* ── Shared section styles ── */
+    .section-wrap { padding:64px 48px; max-width:1100px; margin:0 auto; }
+    .section-sep { border:none; border-top:1px solid var(--border); }
+    .section-eyebrow { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); margin-bottom:10px; }
+    .section-eyebrow.blue { color:var(--blue); }
+    .section-title { font-size:clamp(22px,3vw,34px); font-weight:900; letter-spacing:-.03em; margin-bottom:10px; }
+    .section-desc { font-size:13px; color:var(--muted); max-width:560px; line-height:1.7; margin-bottom:32px; }
+    .wip-badge { display:inline-flex; align-items:center; gap:6px; font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--gold); border:1px solid #e8d08a; background:var(--gold-light); border-radius:3px; padding:4px 10px; margin-bottom:24px; }
+
+    /* ── App cards ── */
+    .apps-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px; }
+    .app-card { background:var(--bg); border:1.5px solid var(--border); border-radius:10px; padding:26px; display:flex; flex-direction:column; transition:all .2s; position:relative; overflow:hidden; }
+    .app-card.live { cursor:pointer; }
+    .app-card.live:hover { border-color:var(--green); transform:translateY(-2px); box-shadow:0 8px 32px rgba(26,74,58,.1); }
+    .app-card.soon { opacity:.65; }
+    .app-card-accent { position:absolute; top:0; left:0; right:0; height:3px; }
+    .app-card-accent.live { background:var(--green); }
+    .app-card-accent.soon { background:var(--border); }
+    .app-card-accent.wip { background:var(--gold); }
+    .app-card-accent.blue { background:var(--blue); }
+    .app-num { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500; letter-spacing:.16em; text-transform:uppercase; color:var(--faint); margin-bottom:10px; margin-top:8px; }
+    .app-title { font-size:17px; font-weight:800; letter-spacing:-.02em; margin-bottom:8px; line-height:1.25; }
+    .app-desc { font-size:13px; color:var(--muted); line-height:1.65; margin-bottom:18px; flex:1; }
+    .app-tags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:18px; }
+    .app-tag { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); border:1px solid var(--border); border-radius:3px; padding:3px 8px; }
+    .app-tag.hl  { color:var(--green); border-color:#c0d8cf; background:var(--green-bg); }
+    .app-tag.wip { color:var(--gold); border-color:#e8d08a; background:var(--gold-light); }
+    .app-tag.bl  { color:var(--blue); border-color:#b0c4de; background:#eef2f8; }
+    .app-footer { display:flex; align-items:center; justify-content:space-between; padding-top:14px; border-top:1px solid var(--border); }
+    .status-live { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--green); display:flex; align-items:center; gap:6px; }
+    .status-dot  { width:6px; height:6px; border-radius:50%; background:var(--green); animation:blink 2s ease-in-out infinite; }
+    .status-soon { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--faint); }
+    .status-wip  { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--gold); }
+    .app-btn  { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:500; background:var(--green); color:#fff; border:none; padding:8px 18px; border-radius:var(--radius); cursor:pointer; text-decoration:none; transition:all .15s; }
+    .app-btn:hover { background:var(--green-dark); }
+    .btn-soon { font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--faint); border:1px solid var(--border); padding:8px 18px; border-radius:var(--radius); background:var(--off); }
+
+    /* ── Research cards ── */
+    .research-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; }
+    .rc { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:20px; border-left:3px solid var(--gold); }
+    .rc.blue { border-left-color:var(--blue); }
+    .rc-tag { font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); margin-bottom:8px; }
+    .rc.blue .rc-tag { color:var(--blue); }
+    .rc-title { font-size:14px; font-weight:800; letter-spacing:-.01em; margin-bottom:6px; }
+    .rc-desc  { font-size:12px; color:var(--muted); line-height:1.6; }
+
+    /* ── Interest selector (gate) ── */
+    .gate-bg { background:var(--off); border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
+    .gate-wrap { max-width:1100px; margin:0 auto; padding:64px 48px; }
+    .gate-grid { display:flex; gap:64px; align-items:flex-start; }
+    .gate-left { flex:1; }
+    .gate-left h2 { font-size:clamp(24px,3vw,36px); font-weight:900; letter-spacing:-.03em; margin-bottom:10px; }
+    .gate-left p  { font-size:15px; color:var(--muted); line-height:1.7; max-width:420px; margin-bottom:28px; }
+    .gate-right { flex:0 0 380px; }
+
+    /* Interest pills */
+    .interest-label { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--faint); margin-bottom:12px; }
+
+    /* ── App selector cards ── */
+    .app-selector-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px; }
+    .asel { background:var(--bg); border:1.5px solid var(--border); border-radius:var(--radius); padding:14px 16px; cursor:pointer; transition:all .15s; position:relative; user-select:none; }
+    .asel:hover { border-color:var(--green); background:var(--green-bg); }
+    .asel.sel-active { border-color:var(--green); background:var(--green-bg); }
+    .asel-num  { font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:.14em; text-transform:uppercase; color:var(--faint); margin-bottom:4px; }
+    .asel.sel-active .asel-num { color:var(--green); }
+    .asel-name { font-size:13px; font-weight:700; margin-bottom:3px; }
+    .asel-desc { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); line-height:1.4; }
+    .asel-check { position:absolute; top:10px; right:12px; width:18px; height:18px; border-radius:50%; border:1.5px solid var(--border); background:var(--bg); font-size:10px; display:flex; align-items:center; justify-content:center; color:transparent; transition:all .15s; }
+    .asel.sel-active .asel-check { background:var(--green); border-color:var(--green); color:#fff; }
+    .interest-pills { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+    .ipill { font-family:'JetBrains Mono',monospace; font-size:11px; background:var(--bg); border:1.5px solid var(--border); color:var(--muted); padding:7px 14px; border-radius:999px; cursor:pointer; transition:all .15s; user-select:none; }
+    .ipill:hover { border-color:var(--green); color:var(--green); }
+    .ipill.picked { background:var(--green); border-color:var(--green); color:#fff; }
+    .ipill.picked.gold { background:var(--gold); border-color:var(--gold); }
+    .interest-note { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-bottom:28px; }
+    .interest-note span { color:var(--green); font-weight:600; }
+
+    /* Status list */
+    .status-list { display:flex; flex-direction:column; gap:7px; margin-bottom:0; }
+    .sl-item { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); }
+    .sl-dot-g { width:5px; height:5px; border-radius:50%; background:var(--green); flex-shrink:0; }
+    .sl-dot-y { width:5px; height:5px; border-radius:50%; background:var(--gold); flex-shrink:0; }
+    .sl-sec { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:600; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); margin-top:16px; margin-bottom:6px; }
+
+    /* Form card */
+    .form-card { background:var(--bg); border:1.5px solid var(--border); border-radius:10px; overflow:hidden; }
+    .form-header { background:var(--green); padding:18px 24px; }
+    .fhl { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:rgba(255,255,255,.5); margin-bottom:3px; }
+    .fht { font-size:16px; font-weight:800; color:#fff; }
+    .form-body { padding:22px; display:flex; flex-direction:column; gap:12px; }
+    .field { display:flex; flex-direction:column; gap:5px; }
+    .field-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .field label { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500; letter-spacing:.12em; text-transform:uppercase; color:var(--faint); }
+    .field input, .field textarea { font-family:'Inter',sans-serif; font-size:13px; background:var(--off); border:1.5px solid var(--border); border-radius:var(--radius); padding:9px 11px; color:var(--text); transition:all .15s; outline:none; width:100%; }
+    .field input::placeholder, .field textarea::placeholder { color:#bbb; }
+    .field input:focus, .field textarea:focus { border-color:var(--green); background:var(--bg); }
+    .field textarea { resize:none; }
+
+    /* Form lock overlay */
+    .form-lock { padding:32px 24px; text-align:center; }
+    .form-lock-icon { font-size:28px; margin-bottom:12px; }
+    .form-lock-title { font-size:15px; font-weight:800; color:var(--text); margin-bottom:6px; letter-spacing:-.01em; }
+    .form-lock-desc  { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--faint); line-height:1.6; }
+
+    .submit-btn { font-family:'Inter',sans-serif; font-size:14px; font-weight:700; background:var(--green); color:#fff; border:none; padding:12px; border-radius:var(--radius); cursor:pointer; transition:all .15s; width:100%; }
+    .submit-btn:hover { background:var(--green-dark); }
+    .submit-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+    .form-note { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); text-align:center; line-height:1.6; }
+    .error-msg { font-size:12px; color:var(--red); text-align:center; }
+    .success-card { display:none; flex-direction:column; align-items:center; text-align:center; padding:36px 24px; gap:12px; }
+    .success-icon  { width:48px; height:48px; border-radius:50%; border:2px solid var(--green); background:var(--green-bg); display:flex; align-items:center; justify-content:center; font-size:18px; color:var(--green); }
+    .success-title { font-size:19px; font-weight:800; letter-spacing:-.02em; color:var(--green); }
+    .success-desc  { font-size:13px; color:var(--muted); line-height:1.7; max-width:260px; }
+    .success-meta  { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); }
+
+    footer { background:var(--green); color:#fff; padding:28px 48px; }
+    .footer-inner { max-width:1100px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; }
+    .footer-logo { font-weight:800; font-size:16px; color:#fff; }
+    .footer-logo span { color:var(--gold); }
+    .footer-link { color:rgba(255,255,255,.6); text-decoration:none; font-family:'JetBrains Mono',monospace; font-size:11px; }
+    .footer-link:hover { color:#fff; }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+    @media(max-width:900px){
+      nav,.hero,.section-wrap,.gate-wrap { padding-left:20px; padding-right:20px; }
+      .gate-grid { flex-direction:column; gap:32px; }
+      .gate-right { flex:none; width:100%; }
+      footer { padding:24px 20px; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="https://costelloelabs.com">Costelloe<span>Labs</span></a>
+  <div class="nav-centre">
+    <span class="nav-centre-label">Quant Lab</span>
+    <div class="nav-centre-sep"></div>
+    <span class="nav-centre-sub">Applications</span>
+  </div>
+  <div class="nav-right">
+    <a class="nav-back" href="https://costelloelabs.com">← costelloelabs.com</a>
+  </div>
+</nav>
+
+<!-- ── HERO ── -->
+<section style="position:relative;overflow:hidden;">
+  <div class="grid-bg"></div>
+  <div class="hero">
+    <div class="eyebrow">// CostelloeLabs — Quant Lab</div>
+    <h1>Built from scratch.<br>Production-grade.</h1>
+    <p class="hero-desc">A suite of quantitative finance applications, ML research and advanced AI/quant topics — each built as part of the CostelloeLabs curriculum. Real data, real models, AI-powered analysis.</p>
+    <div class="pills">
+      <span class="pill">8 Live Apps</span>
+      <span class="pill">ML in Finance</span>
+      <span class="pill">Python + Flask</span>
+      <span class="pill">Claude AI</span>
+    </div>
+  </div>
+</section>
+
+<!-- ── SECTION 1: QUANT LAB APPS ── -->
+<section class="section-wrap">
+  <div class="section-eyebrow">// Live Applications</div>
+  <h2 class="section-title">Quant Lab — 8 Applications</h2>
+  <p class="section-desc">Production-grade tools built from scratch. Real data, hand-rolled maths, Claude AI explanations. Request access below to explore them.</p>
+  <div class="apps-grid">
+
+    <div class="app-card live" onclick="window.location='/dashboard'">
+      <div class="app-card-accent live"></div>
+      <div class="app-num">// 01 — Macro Intelligence</div>
+      <div class="app-title">Real Time Reactions</div>
+      <p class="app-desc">Live macroeconomic data from FRED — CPI, NFP, Fed decisions — mapped against how equities, FX, rates and volatility responded on the day. Calendar event selector. Claude explains each reaction.</p>
+      <div class="app-tags"><span class="app-tag hl">Live</span><span class="app-tag">FRED API</span><span class="app-tag">Yahoo Finance</span><span class="app-tag">Claude AI</span></div>
+      <div class="app-footer"><div class="status-live"><div class="status-dot"></div>Live application</div><a class="app-btn" href="/dashboard">Open →</a></div>
+    </div>
+
+    <div class="app-card live" onclick="window.location='/yield-curve'">
+      <div class="app-card-accent live"></div>
+      <div class="app-num">// 02 — Fixed Income</div>
+      <div class="app-title">Yield Curve Deformation Simulator</div>
+      <p class="app-desc">Simulate steepening, flattening, twists and butterflies across the live US Treasury curve. Duration, DV01 and convexity update in real time. Compare any historical date. Claude explains the shift.</p>
+      <div class="app-tags"><span class="app-tag hl">Live</span><span class="app-tag">11 Tenors</span><span class="app-tag">FRED API</span><span class="app-tag">Claude AI</span></div>
+      <div class="app-footer"><div class="status-live"><div class="status-dot"></div>Live application</div><a class="app-btn" href="/yield-curve">Open →</a></div>
+    </div>
+
+    <div class="app-card live" onclick="window.location='/vol-surface'">
+      <div class="app-card-accent live"></div>
+      <div class="app-num">// 03 — Derivatives</div>
+      <div class="app-title">Option Surface Cleaner</div>
+      <p class="app-desc">Live energy option chains — full cleaning pipeline: moneyness filter, volume filter, 3σ IV outlier removal, Black-Scholes IV recalculation. Vol smile, term structure and heatmap.</p>
+      <div class="app-tags"><span class="app-tag hl">Live</span><span class="app-tag">Energy Options</span><span class="app-tag">Black-Scholes</span><span class="app-tag">Claude AI</span></div>
+      <div class="app-footer"><div class="status-live"><div class="status-dot"></div>Live application</div><a class="app-btn" href="/vol-surface">Open →</a></div>
+    </div>
+
+    <div class="app-card live" onclick="window.location='/factor-analyzer'">
+      <div class="app-card-accent live"></div>
+      <div class="app-num">// 04 — Equities</div>
+      <div class="app-title">Factor Exposure Analyzer</div>
+      <p class="app-desc">Enter any stock ticker. OLS regression against 5 factor proxies — Market, Value, Size, Momentum and Low Volatility. Factor loadings, rolling exposures, R² attribution and idiosyncratic alpha.</p>
+      <div class="app-tags"><span class="app-tag hl">Live</span><span class="app-tag">OLS Regression</span><span class="app-tag">5 Factors</span><span class="app-tag">Claude AI</span></div>
+      <div class="app-footer"><div class="status-live"><div class="status-dot"></div>Live application</div><a class="app-btn" href="/factor-analyzer">Open →</a></div>
+    </div>
+
+    <div class="app-card live" onclick="window.location='/correlations'">
+      <div class="app-card-accent live"></div>
+      <div class="app-num">// 05 — Cross-Asset</div>
+      <div class="app-title">Correlation Anomaly Detector</div>
+      <p class="app-desc">Rolling 30-day and 90-day correlations across 7 cross-asset pairs — equities, rates, FX, gold and oil. Flags breakdowns via z-score and sign flip. Claude explains the regime shift.</p>
+      <div class="app-tags"><span class="app-tag hl">Live</span><span class="app-tag">7 Pairs</span><span class="app-tag">Z-Score</span><span class="app-tag">Claude AI</span></div>
+      <div class="app-footer"><div class="status-live"><div class="status-dot"></div>Live application</div><a class="app-btn" href="/correlations">Open →</a></div>
+    </div>
+
+    <div class="app-card live" onclick="window.location='/momentum'">
+      <div class="app-card-accent live"></div>
+      <div class="app-num">// 06 — Systematic Strategies</div>
+      <div class="app-title">Momentum Backtest</div>
+      <p class="app-desc">12-1 month momentum across 10 sector ETFs. Long top 3, short bottom 3, monthly rebalance. All metrics hand-rolled — Sharpe, Sortino, Max DD, Calmar, Hit Rate. No backtesting libraries.</p>
+      <div class="app-tags"><span class="app-tag hl">Live</span><span class="app-tag">No Libraries</span><span class="app-tag">Long/Short</span><span class="app-tag">Claude AI</span></div>
+      <div class="app-footer"><div class="status-live"><div class="status-dot"></div>Live application</div><a class="app-btn" href="/momentum">Open →</a></div>
+    </div>
+
+    <div class="app-card live" onclick="window.location='/monte-carlo'">
+      <div class="app-card-accent live"></div>
+      <div class="app-num">// 07 — Probabilistic Modelling</div>
+      <div class="app-title">Monte Carlo Simulator</div>
+      <p class="app-desc">GBM and Merton Jump Diffusion — 10,000 simulated paths. Pull real parameters from any ticker. Portfolio outcome distribution, option pricing vs Black-Scholes, VaR and CVaR. All from scratch.</p>
+      <div class="app-tags"><span class="app-tag hl">Live</span><span class="app-tag">GBM + Jumps</span><span class="app-tag">Option Pricing</span><span class="app-tag">VaR/CVaR</span></div>
+      <div class="app-footer"><div class="status-live"><div class="status-dot"></div>Live application</div><a class="app-btn" href="/monte-carlo">Open →</a></div>
+    </div>
+
+    <div class="app-card live" onclick="window.location='/vol-targeting'">
+      <div class="app-card-accent live"></div>
+      <div class="app-num">// 08 — Risk Management</div>
+      <div class="app-title">Volatility Targeting Model</div>
+      <p class="app-desc">Position size = Vol Target / Realised Vol. Targets a constant 10% risk budget — SPY, TLT, GLD, EFA. Dual window (21 vs 63 day), equity curve, risk contribution chart. Core mechanic behind risk parity.</p>
+      <div class="app-tags"><span class="app-tag hl">Live</span><span class="app-tag">Risk Parity</span><span class="app-tag">Dual Window</span><span class="app-tag">Claude AI</span></div>
+      <div class="app-footer"><div class="status-live"><div class="status-dot"></div>Live application</div><a class="app-btn" href="/vol-targeting">Open →</a></div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ── SECTION 2: ML IN FINANCE ── -->
+<hr class="section-sep"/>
+<section class="section-wrap" style="background:var(--off)">
+  <div class="section-eyebrow blue">// Machine Learning in Finance</div>
+  <h2 class="section-title">ML for Algorithmic Trading</h2>
+  <p class="section-desc">Implementing core ML techniques from the algorithmic trading literature — from time series forecasting and Bayesian inference to tree ensembles, generative models and deep learning for factor discovery.</p>
+  <div class="wip-badge">⚙ Work in Progress</div>
+  <div class="apps-grid">
+
+    <div class="app-card live" onclick="window.location='/time-series'">
+      <div class="app-card-accent blue"></div>
+      <div class="app-num">// ML-01 — Time Series</div>
+      <div class="app-title">Time Series Models for Volatility Forecasting &amp; Statistical Arbitrage</div>
+      <p class="app-desc">GARCH(1,1), HAR-RV, ARIMA, Engle-Granger cointegration, Kalman filter and z-score mean reversion — all built from scratch. Fixed pairs: GLD/SLV, XLE/XOM, SPY/QQQ. Every chart explained in plain English. Ask Claude for deeper interpretation.</p>
+      <div class="app-tags"><span class="app-tag bl">Live</span><span class="app-tag">GARCH</span><span class="app-tag">HAR-RV</span><span class="app-tag">Cointegration</span><span class="app-tag">Kalman</span></div>
+      <div class="app-footer"><div class="status-live"><div class="status-dot"></div>Live application</div><a class="app-btn" href="/time-series">Open →</a></div>
+    </div>
+
+
+    <div class="app-card live" onclick="window.location='/bayesian-ml'">
+      <div class="app-card-accent blue"></div>
+      <div class="app-num">// ML-02 — Bayesian ML</div>
+      <div class="app-title">Bayesian ML — Dynamic Sharpe Ratios &amp; Pairs Trading</div>
+      <p class="app-desc">MCMC-based Bayesian Sharpe estimation with full posterior distribution and credible intervals. Rolling regime detection. Bayesian pairs trading that scales position size by P(spread reverts). Fixed vs Bayesian strategy comparison.</p>
+      <div class="app-tags"><span class="app-tag bl">Live</span><span class="app-tag">MCMC</span><span class="app-tag">Posterior Distribution</span><span class="app-tag">Credible Intervals</span><span class="app-tag">P(revert)</span></div>
+      <div class="app-footer"><div class="status-live"><div class="status-dot"></div>Live application</div><a class="app-btn" href="/bayesian-ml">Open →</a></div>
+    </div>
+
+    <div class="app-card live" onclick="window.location='/random-forest'">
+      <div class="app-card-accent blue"></div>
+      <div class="app-num">// ML-03 — Random Forests</div>
+      <div class="app-title">Random Forests — Long/Short Strategy</div>
+      <p class="app-desc">Random forest regressor built from scratch — no sklearn. 7 engineered features, permutation importance, walk-forward validation. Long top 5 / short bottom 5 monthly rebalance. Japan ETFs + USA sectors.</p>
+      <div class="app-tags"><span class="app-tag bl">Live</span><span class="app-tag">From Scratch</span><span class="app-tag">Permutation Importance</span><span class="app-tag">Walk-Forward</span></div>
+      <div class="app-footer"><div class="status-live"><div class="status-dot"></div>Live application</div><a class="app-btn" href="/random-forest">Open →</a></div>
+    </div>
+
+    <div class="app-card live" onclick="window.location='/boosting'">
+      <div class="app-card-accent blue"></div>
+      <div class="app-num">// ML-04 — Boosting</div>
+      <div class="app-title">Boosting Your Trading Strategy</div>
+      <p class="app-desc">XGBoost, LightGBM and AdaBoost on a US sector ETF long/short strategy. 7 features including VIX and yield slope. SHAP explainability, hyperparameter sensitivity heatmap, full model comparison.</p>
+      <div class="app-tags"><span class="app-tag bl">Live</span><span class="app-tag">XGBoost</span><span class="app-tag">LightGBM</span><span class="app-tag">SHAP</span><span class="app-tag">Macro Features</span></div>
+      <div class="app-footer"><div class="status-live"><div class="status-dot"></div>Live application</div><a class="app-btn" href="/boosting">Open →</a></div>
+    </div>
+
+    <div class="app-card live" onclick="window.location='/unsupervised'">
+      <div class="app-card-accent blue"></div>
+      <div class="app-num">// ML-05 — Unsupervised Learning</div>
+      <div class="app-title">Data-Driven Risk Factors &amp; Asset Allocation</div>
+      <p class="app-desc">PCA, K-Means, DBSCAN and hierarchical clustering on 14 cross-asset ETFs. HRP vs Markowitz vs minimum variance vs equal weight. Walk-forward backtest, efficient frontier, rolling Sharpe, dendrogram and loadings heatmap.</p>
+      <div class="app-tags"><span class="app-tag bl">Live</span><span class="app-tag">HRP</span><span class="app-tag">PCA</span><span class="app-tag">DBSCAN</span><span class="app-tag">Efficient Frontier</span></div>
+      <div class="app-footer"><div class="status-live"><div class="status-dot"></div>Live application</div><a class="app-btn" href="/unsupervised">Open →</a></div>
+    </div>
+
+    <div class="app-card live" onclick="window.location='/autoencoders'">
+      <div class="app-card-accent blue"></div>
+      <div class="app-num">// ML-06 — Autoencoders</div>
+      <div class="app-title">Autoencoders for Conditional Risk Factors &amp; Asset Pricing</div>
+      <p class="app-desc">Three Keras autoencoder architectures: linear (PCA baseline), nonlinear, and conditional (factor loadings vary with asset characteristics). Trained on multi-asset monthly returns. Latent space = learned risk factors. SHAP-style asset pricing evaluation.</p>
+      <div class="app-tags"><span class="app-tag bl">Live</span><span class="app-tag">Keras/TensorFlow</span><span class="app-tag">Conditional AE</span><span class="app-tag">K=3 Factors</span></div>
+      <div class="app-footer"><div class="status-live"><div class="status-dot"></div>Live application</div><a class="app-btn" href="/autoencoders">Open →</a></div>
+    </div>
+
+    <div class="app-card live" onclick="window.location='/gans'">
+      <div class="app-card-accent blue"></div>
+      <div class="app-num">// ML-07 — Generative Models</div>
+      <div class="app-title">GANs for Synthetic Time Series Data</div>
+      <p class="app-desc">Four GAN architectures from scratch: FinGAN, WGAN, Conditional GAN and TimeGAN. Trained on SPY/TLT/GLD. Distribution comparison, tail risk, autocorrelation, vol clustering, regime-conditioned scenario generation.</p>
+      <div class="app-tags"><span class="app-tag bl">Live</span><span class="app-tag">WGAN</span><span class="app-tag">Conditional GAN</span><span class="app-tag">TimeGAN</span><span class="app-tag">ACF Analysis</span></div>
+      <div class="app-footer"><div class="status-live"><div class="status-dot"></div>Live application</div><a class="app-btn" href="/gans">Open →</a></div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ── SECTION 3: ADVANCED AI/QUANT RESEARCH ── -->
+<hr class="section-sep"/>
+<section class="section-wrap">
+  <div class="section-eyebrow">// Advanced Research</div>
+  <h2 class="section-title">Advanced AI/Quant Research</h2>
+  <p class="section-desc">Frontier ML architectures applied to quantitative finance problems the industry is actively working on. These are research topics currently in development — not yet built as applications.</p>
+  <div class="wip-badge">⚙ Work in Progress</div>
+  <div class="research-grid">
+
+    <div class="rc">
+      <div class="rc-tag">// LLMs · Fixed Income</div>
+      <div class="rc-title">LLMs in Fixed Income RFQ Workflows</div>
+      <p class="rc-desc">Applying large language models to automate request-for-quote workflows — parsing dealer axes, generating indicative pricing narratives, and routing flow intelligently.</p>
+    </div>
+
+    <div class="rc">
+      <div class="rc-tag">// Autoencoders · Derivatives</div>
+      <div class="rc-title">Autoencoder-Enhanced Volatility Surface Modelling</div>
+      <p class="rc-desc">Variational autoencoders learning a low-dimensional latent representation of the implied vol surface — smoother interpolation, anomaly detection, surface completion from sparse quotes.</p>
+    </div>
+
+    <div class="rc">
+      <div class="rc-tag">// Transformers · Options Flow</div>
+      <div class="rc-title">Transformer Architectures for Options Flow Prediction</div>
+      <p class="rc-desc">Options order flow as a sequence modelling problem — attention mechanisms capturing cross-strike, cross-expiry dependencies to predict near-term directional pressure.</p>
+    </div>
+
+    <div class="rc">
+      <div class="rc-tag">// Hybrid Models · Calibration</div>
+      <div class="rc-title">Hybrid AI/Quant Model Calibration Techniques</div>
+      <p class="rc-desc">Classical stochastic models (Heston, SABR) with neural network correction layers — preserving no-arbitrage constraints while reducing calibration error on out-of-sample strikes and tenors.</p>
+    </div>
+
+    <div class="rc">
+      <div class="rc-tag">// RL · Explainability</div>
+      <div class="rc-title">Attention-Augmented RL for Explainable Financial Decisions</div>
+      <p class="rc-desc">RL agents with attention mechanisms exposing interpretable decision weights — understanding which market signals drive each action. Explainability as a first-class objective.</p>
+    </div>
+
+    <div class="rc">
+      <div class="rc-tag">// GANs · VAEs · Derivatives</div>
+      <div class="rc-title">GAN/VAE Generative Frameworks for Derivatives</div>
+      <p class="rc-desc">Generative models for derivatives pricing, dynamic hedging under realistic microstructure, and scenario generation for stress testing — going beyond Gaussian assumptions.</p>
+    </div>
+
+</section>
+
+<!-- ── REQUEST ACCESS ── -->
+<hr style="border:none;border-top:1px solid var(--border)"/>
+<section style="background:var(--off);padding:64px 48px;" id="request-access">
+<div style="max-width:1100px;margin:0 auto;">
+
+  <div style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:12px">// Get Access</div>
+  <h2 style="font-size:clamp(24px,3vw,36px);font-weight:900;letter-spacing:-.03em;margin-bottom:10px">Request access to the Quant Lab</h2>
+  <p style="font-size:14px;color:var(--muted);line-height:1.7;max-width:520px;margin-bottom:32px">Select up to 3 applications you'd like access to — then fill in your details. Access is free, this is a portfolio project not a product.</p>
+
+  <!-- App selector -->
+  <div style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin-bottom:12px">// Select up to 3 applications</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-bottom:12px" id="app-grid">
+
+    <div class="asel" data-app="Real Time Reactions" onclick="selectApp(this)">
+      <div class="asel-num">// 01</div>
+      <div class="asel-name">Real Time Reactions</div>
+      <div class="asel-desc">Macro releases &amp; market reactions</div>
+      <div class="asel-check">✓</div>
+    </div>
+    <div class="asel" data-app="Yield Curve Simulator" onclick="selectApp(this)">
+      <div class="asel-num">// 02</div>
+      <div class="asel-name">Yield Curve Simulator</div>
+      <div class="asel-desc">Deformation, DV01, convexity</div>
+      <div class="asel-check">✓</div>
+    </div>
+    <div class="asel" data-app="Option Surface Cleaner" onclick="selectApp(this)">
+      <div class="asel-num">// 03</div>
+      <div class="asel-name">Option Surface Cleaner</div>
+      <div class="asel-desc">Energy options, IV surface, vol smile</div>
+      <div class="asel-check">✓</div>
+    </div>
+    <div class="asel" data-app="Factor Exposure Analyzer" onclick="selectApp(this)">
+      <div class="asel-num">// 04</div>
+      <div class="asel-name">Factor Exposure Analyzer</div>
+      <div class="asel-desc">OLS regression, 5 factors, rolling beta</div>
+      <div class="asel-check">✓</div>
+    </div>
+    <div class="asel" data-app="Correlation Detector" onclick="selectApp(this)">
+      <div class="asel-num">// 05</div>
+      <div class="asel-name">Correlation Detector</div>
+      <div class="asel-desc">Cross-asset regime breakdown flags</div>
+      <div class="asel-check">✓</div>
+    </div>
+    <div class="asel" data-app="Momentum Backtest" onclick="selectApp(this)">
+      <div class="asel-num">// 06</div>
+      <div class="asel-name">Momentum Backtest</div>
+      <div class="asel-desc">12-1 signal, long/short, all metrics</div>
+      <div class="asel-check">✓</div>
+    </div>
+    <div class="asel" data-app="Monte Carlo Simulator" onclick="selectApp(this)">
+      <div class="asel-num">// 07</div>
+      <div class="asel-name">Monte Carlo Simulator</div>
+      <div class="asel-desc">GBM + jumps, option pricing, VaR</div>
+      <div class="asel-check">✓</div>
+    </div>
+    <div class="asel" data-app="Volatility Targeting" onclick="selectApp(this)">
+      <div class="asel-num">// 08</div>
+      <div class="asel-name">Volatility Targeting</div>
+      <div class="asel-desc">Risk parity, position sizing</div>
+      <div class="asel-check">✓</div>
+    </div>
+
+  </div>
+
+  <!-- Counter -->
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:36px">
+    <div id="sel-count" style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--faint)">0 / 3 selected</div>
+    <div id="sel-hint" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--faint)">Select at least one to unlock the form below</div>
+  </div>
+
+  <!-- Form — hidden until at least one app selected -->
+  <div id="form-wrap" style="display:none;max-width:560px">
+    <div style="background:var(--bg);border:1.5px solid var(--border);border-radius:10px;overflow:hidden">
+      <div style="background:var(--green);padding:18px 24px">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.5);margin-bottom:3px">// Request access</div>
+        <div id="form-apps" style="font-size:15px;font-weight:800;color:#fff">—</div>
+      </div>
+      <div style="padding:22px;display:flex;flex-direction:column;gap:12px" id="form-inner">
+        <form id="access-form" onsubmit="handleSubmit(event)">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+            <div class="field"><label>Full Name *</label><input name="name" required placeholder="Jane Smith"/></div>
+            <div class="field"><label>Email *</label><input name="email" type="email" required placeholder="jane@firm.com"/></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+            <div class="field"><label>Company</label><input name="company" placeholder="Goldman Sachs"/></div>
+            <div class="field"><label>Role</label><input name="role" placeholder="Quant Analyst"/></div>
+          </div>
+          <div class="field" style="margin-bottom:14px">
+            <label>Reason for enquiry</label>
+            <textarea name="reason" rows="2" placeholder="e.g. Evaluating candidates, interested in your approach to momentum..."></textarea>
+          </div>
+          <button style="font-family:'Inter',sans-serif;font-size:14px;font-weight:700;background:var(--green);color:#fff;border:none;padding:12px;border-radius:var(--radius);cursor:pointer;width:100%;transition:all .15s" type="submit" id="submit-btn" onmouseover="this.style.background='#0f2d24'" onmouseout="this.style.background='var(--green)'">Request Access →</button>
+          <p id="error-msg" style="display:none;font-size:12px;color:var(--red);text-align:center;margin-top:8px"></p>
+          <p style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);text-align:center;line-height:1.6;margin-top:10px">Your details are only used to verify access. Not shared or sold.</p>
+        </form>
+      </div>
+      <div id="success-card" style="display:none;flex-direction:column;align-items:center;text-align:center;padding:36px 24px;gap:12px">
+        <div style="width:48px;height:48px;border-radius:50%;border:2px solid var(--green);background:var(--green-bg);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--green)">✓</div>
+        <div style="font-size:19px;font-weight:800;letter-spacing:-.02em;color:var(--green)">You're on the list</div>
+        <div id="success-desc" style="font-size:13px;color:var(--muted);line-height:1.7;max-width:260px">Request received. You'll hear back shortly.</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint)">// Request submitted successfully</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</section>
+
+<footer>
+  <div class="footer-inner">
+    <div class="footer-logo">Costelloe<span>Labs</span></div>
+    <div><a class="footer-link" href="https://costelloelabs.com">costelloelabs.com</a></div>
+  </div>
+</footer>
+
+<script>
+const picked = new Set();
+const MAX = 3;
+
+function selectApp(el) {
+  const app = el.dataset.app;
+  if (picked.has(app)) {
+    picked.delete(app);
+    el.classList.remove('sel-active');
+  } else {
+    if (picked.size >= MAX) {
+      const oldest = [...picked][0];
+      picked.delete(oldest);
+      document.querySelector(`.asel[data-app="${oldest}"]`).classList.remove('sel-active');
+    }
+    picked.add(app);
+    el.classList.add('sel-active');
+  }
+  updateForm();
+}
+
+function updateForm() {
+  const n = picked.size;
+  const countEl = document.getElementById('sel-count');
+  const hintEl  = document.getElementById('sel-hint');
+  const wrap    = document.getElementById('form-wrap');
+  const appsEl  = document.getElementById('form-apps');
+
+  countEl.textContent = `${n} / 3 selected`;
+  countEl.style.color = n > 0 ? 'var(--green)' : 'var(--faint)';
+
+  if (n === 0) {
+    hintEl.textContent = 'Select at least one to unlock the form below';
+    hintEl.style.color = 'var(--faint)';
+    wrap.style.display = 'none';
+  } else {
+    hintEl.textContent = n < MAX ? `${MAX - n} more you can add` : 'Maximum 3 selected ✓';
+    hintEl.style.color = 'var(--green)';
+    wrap.style.display = 'block';
+    appsEl.textContent = [...picked].join(' · ');
+    if (n === 1) setTimeout(() => wrap.scrollIntoView({ behavior:'smooth', block:'start' }), 80);
+  }
+}
+
+async function handleSubmit(e) {
+  e.preventDefault();
+  const btn = document.getElementById('submit-btn');
+  const errEl = document.getElementById('error-msg');
+  const form = e.target;
+  const apps = [...picked].join(', ');
+  const data = {
+    name:    form.name.value.trim(),
+    email:   form.email.value.trim(),
+    company: form.company.value.trim(),
+    role:    form.role.value.trim(),
+    reason:  `Apps: ${apps}` + (form.reason.value.trim() ? ` — ${form.reason.value.trim()}` : ''),
+  };
+  btn.disabled = true; btn.textContent = 'Submitting...'; errEl.style.display = 'none';
+  try {
+    const res = await fetch('/api/request-access', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) });
+    if (!res.ok) throw new Error('Server error');
+    document.getElementById('form-inner').style.display = 'none';
+    const sc = document.getElementById('success-card'); sc.style.display = 'flex';
+    document.getElementById('success-desc').textContent = `Thanks ${data.name} — request received for: ${apps}. You'll hear back at ${data.email} shortly.`;
+  } catch(err) {
+    errEl.textContent = 'Something went wrong — please email directly.';
+    errEl.style.display = 'block';
+    btn.disabled = false; btn.textContent = 'Request Access →';
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Momentum Backtest — CostelloeLabs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --green:#1a4a3a; --green-bg:#e8f0ed; --gold:#b8960c; --gold-bg:#fdf6e3;
+      --red:#c0392b; --red-bg:#fdf0ee; --blue:#1a3a6b;
+      --text:#111; --muted:#555; --faint:#999; --border:#e0e0e0;
+      --bg:#fff; --off:#f7f7f5; --radius:6px;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); }
+
+    .page { max-width:1200px; margin:0 auto; padding:36px 48px 80px; }
+    .eyebrow { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); margin-bottom:6px; }
+    .page-title { font-size:clamp(24px,3vw,38px); font-weight:900; letter-spacing:-.03em; margin-bottom:8px; }
+    .page-sub { font-size:13px; color:var(--muted); line-height:1.6; max-width:560px; margin-bottom:24px; }
+    .slabel { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--faint); margin-bottom:8px; }
+
+    /* ── Run button ── */
+    .run-row { display:flex; gap:10px; align-items:center; margin-bottom:28px; flex-wrap:wrap; }
+    .run-btn { font-family:'Inter',sans-serif; font-size:13px; font-weight:700; background:var(--green); color:#fff; border:none; padding:11px 24px; border-radius:var(--radius); cursor:pointer; transition:all .15s; }
+    .run-btn:hover { background:#0f2d24; }
+    .run-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+    .run-status { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--faint); }
+
+    /* ── Strategy spec pills ── */
+    .spec-pills { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:28px; }
+    .spec-pill { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--green); border:1.5px solid var(--gold); border-radius:999px; padding:4px 12px; color:var(--gold); }
+
+    /* ── Metrics grid ── */
+    .metrics-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:16px; margin-bottom:16px; }
+    .metrics-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+    .mc-header { padding:12px 16px; border-bottom:1px solid var(--border); background:var(--off); font-size:13px; font-weight:800; letter-spacing:-.01em; }
+    .mc-table { width:100%; border-collapse:collapse; }
+    .mc-table th { font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:.12em; text-transform:uppercase; color:var(--faint); padding:8px 14px; text-align:left; border-bottom:1px solid var(--border); }
+    .mc-table td { font-family:'JetBrains Mono',monospace; font-size:12px; padding:8px 14px; border-bottom:1px solid var(--border); }
+    .mc-table tr:last-child td { border-bottom:none; }
+    .mc-table td.strat { font-weight:700; color:var(--green); }
+    .mc-table td.strat.neg { color:var(--red); }
+    .mc-table td.bench { color:var(--muted); }
+    .mc-table td.win  { color:var(--green); font-weight:600; }
+    .mc-table td.lose { color:var(--red); }
+
+    /* ── Charts ── */
+    .charts-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
+    .chart-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:20px; }
+    .chart-card.full { grid-column:1/-1; }
+    .chart-ttl { font-size:13px; font-weight:800; letter-spacing:-.01em; margin-bottom:3px; }
+    .chart-sub { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-bottom:14px; }
+
+    /* ── Holdings table ── */
+    .holdings-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
+    .holdings-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+    .hc-header { padding:12px 16px; border-bottom:1px solid var(--border); background:var(--off); display:flex; justify-content:space-between; align-items:center; }
+    .hc-title { font-size:13px; font-weight:800; }
+    .hc-date  { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); }
+    .holding-row { display:flex; justify-content:space-between; padding:8px 16px; border-bottom:1px solid var(--border); font-family:'JetBrains Mono',monospace; font-size:11px; }
+    .holding-row:last-child { border-bottom:none; }
+    .holding-long  { color:var(--green); font-weight:600; }
+    .holding-short { color:var(--red); font-weight:600; }
+    .holding-sig   { color:var(--faint); }
+
+    /* ── Monthly returns heatmap ── */
+    .returns-table { width:100%; border-collapse:collapse; font-family:'JetBrains Mono',monospace; font-size:10px; }
+    .returns-table th { color:var(--faint); padding:5px 8px; text-align:center; border-bottom:1px solid var(--border); font-weight:500; }
+    .returns-table td { padding:5px 8px; text-align:center; border-radius:3px; }
+    .ret-pos { background:#e8f0ed; color:#1a4a3a; font-weight:600; }
+    .ret-neg { background:#fdf0ee; color:#c0392b; font-weight:600; }
+    .ret-neu { color:var(--faint); }
+
+    /* ── AI section ── */
+    .ai-section { border:1.5px solid var(--border); border-radius:10px; overflow:hidden; }
+    .ai-hdr { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--border); background:var(--off); flex-wrap:wrap; gap:8px; }
+    .ai-btn { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; background:var(--green); color:#fff; border:none; padding:8px 16px; border-radius:999px; cursor:pointer; transition:all .15s; }
+    .ai-btn:hover { background:#0f2d24; }
+    .ai-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+    .ai-out { padding:20px; font-size:14px; line-height:1.8; color:var(--text); min-height:70px; }
+    .ai-placeholder { color:var(--faint); font-style:italic; font-size:13px; }
+    .ai-cursor { display:inline-block; width:2px; height:1em; background:var(--green); margin-left:2px; animation:blink .7s ease-in-out infinite; vertical-align:text-bottom; }
+    .ai-badge { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-top:10px; padding-top:8px; border-top:1px solid var(--border); }
+
+    /* ── Loading overlay ── */
+    .loading-bar { height:3px; background:var(--border); border-radius:2px; overflow:hidden; margin-bottom:24px; display:none; }
+    .loading-bar-fill { height:100%; background:var(--green); border-radius:2px; animation:loading 2s ease-in-out infinite; }
+    @keyframes loading { 0%{width:0;margin-left:0} 50%{width:60%;margin-left:20%} 100%{width:0;margin-left:100%} }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+
+    @media(max-width:960px){
+   .nav-centre { display:none; }
+      .page { padding:20px 16px 60px; }
+      .metrics-grid,.charts-grid,.holdings-grid { grid-template-columns:1fr; }
+    }
+    nav {
+      display:grid;
+      grid-template-columns:auto 1fr auto;
+      align-items:center;
+      padding:0 24px;
+      height:56px;
+      border-bottom:1px solid var(--border);
+      position:sticky; top:0; z-index:100; background:var(--bg);
+      gap:12px;
+    }
+    .nav-logo { font-weight:800; font-size:17px; color:var(--green); text-decoration:none; letter-spacing:-.01em; white-space:nowrap; }
+    .nav-logo span { color:var(--gold); }
+    .nav-centre { display:flex; gap:2px; justify-content:center; flex-wrap:wrap; }
+    .nav-link {
+      font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500;
+      color:var(--muted); text-decoration:none; padding:5px 9px;
+      border-radius:var(--radius); border:1px solid transparent; transition:all .15s;
+      white-space:nowrap;
+    }
+    .nav-link:hover { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; }
+    .nav-link.active { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; font-weight:600; }
+    .nav-right { display:flex; justify-content:flex-end; white-space:nowrap; }
+    .nav-home { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); text-decoration:none; transition:color .15s; }
+    .nav-home:hover { color:var(--green); }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">Costelloe<span>Labs</span></a>
+  <div class="nav-centre">
+    <a class="nav-link" href="/dashboard">RTR</a>
+    <a class="nav-link" href="/yield-curve">Yield Curve</a>
+    <a class="nav-link" href="/vol-surface">Vol Surface</a>
+    <a class="nav-link" href="/factor-analyzer">Factor</a>
+    <a class="nav-link" href="/correlations">Correlations</a>
+    <a class="nav-link active" href="/momentum">Momentum</a>
+    <a class="nav-link" href="/monte-carlo">Monte Carlo</a>
+    <a class="nav-link" href="/vol-targeting">Vol Targeting</a>
+  </div>
+  <div class="nav-right">
+    <a class="nav-home" href="/">← All Apps</a>
+  </div>
+</nav>
+
+<div class="page">
+
+  <div class="eyebrow">// 06 — Systematic Strategies</div>
+  <h1 class="page-title">Momentum Backtest</h1>
+  <p class="page-sub">Built from scratch — no backtesting libraries. 12-1 month momentum across 10 S&P 500 sector ETFs. Long top 3 sectors, short bottom 3. Every metric hand-rolled.</p>
+
+  <div class="spec-pills">
+    <span class="spec-pill">12-1 Month Signal</span>
+    <span class="spec-pill">10 Sector ETFs</span>
+    <span class="spec-pill">Long/Short</span>
+    <span class="spec-pill">Monthly Rebalance</span>
+    <span class="spec-pill">vs SPY Benchmark</span>
+    <span class="spec-pill">No Libraries</span>
+  </div>
+
+  <div class="run-row">
+    <button class="run-btn" id="run-btn" onclick="runBacktest()">▶ Run Backtest</button>
+    <div class="run-status" id="run-status">Fetching 10 years of daily prices — takes ~30 seconds</div>
+  </div>
+  <div class="loading-bar" id="loading-bar"><div class="loading-bar-fill"></div></div>
+
+  <!-- Results (hidden until run) -->
+  <div id="results" style="display:none">
+
+    <!-- Metrics comparison -->
+    <div class="slabel">// Performance vs SPY Benchmark</div>
+    <div class="metrics-grid">
+      <div class="metrics-card">
+        <div class="mc-header">Returns &amp; Risk</div>
+        <table class="mc-table">
+          <thead><tr><th>Metric</th><th>Strategy</th><th>SPY</th></tr></thead>
+          <tbody id="metrics-returns"></tbody>
+        </table>
+      </div>
+      <div class="metrics-card">
+        <div class="mc-header">Trade Statistics</div>
+        <table class="mc-table">
+          <thead><tr><th>Metric</th><th>Strategy</th><th>SPY</th></tr></thead>
+          <tbody id="metrics-trade"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Equity curves + drawdown -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-ttl">Equity Curve</div>
+        <div class="chart-sub">Indexed to 100 at start · Strategy vs SPY buy &amp; hold</div>
+        <canvas id="equity-chart" style="height:240px"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-ttl">Drawdown</div>
+        <div class="chart-sub">Peak-to-trough drawdown over time</div>
+        <canvas id="dd-chart" style="height:240px"></canvas>
+      </div>
+    </div>
+
+    <!-- Monthly returns heatmap -->
+    <div class="chart-card full" style="margin-bottom:16px">
+      <div class="chart-ttl" style="margin-bottom:3px">Monthly Returns</div>
+      <div class="chart-sub">Strategy vs SPY — last 36 months · green = positive · red = negative</div>
+      <div style="overflow-x:auto"><table class="returns-table" id="monthly-table"></table></div>
+    </div>
+
+    <!-- Current holdings -->
+    <div class="slabel">// Latest Portfolio Holdings</div>
+    <div class="holdings-grid">
+      <div class="holdings-card">
+        <div class="hc-header">
+          <div class="hc-title">Long Positions</div>
+          <div class="hc-date" id="holdings-date">—</div>
+        </div>
+        <div id="long-holdings"></div>
+      </div>
+      <div class="holdings-card">
+        <div class="hc-header">
+          <div class="hc-title">Short Positions</div>
+          <div class="hc-date">Top 3 momentum → Bottom 3 momentum</div>
+        </div>
+        <div id="short-holdings"></div>
+      </div>
+    </div>
+
+    <!-- AI explanation -->
+    <div style="margin-top:16px">
+    <div class="ai-section">
+      <div class="ai-hdr">
+        <div>
+          <div class="eyebrow" style="margin-bottom:2px">// Research Note</div>
+          <div style="font-size:14px;font-weight:800;letter-spacing:-.01em">Strategy Analysis &amp; Commentary</div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-top:2px">Claude explains the strategy mechanics, what the metrics mean, and whether it's worth running</div>
+        </div>
+        <button class="ai-btn" id="ai-btn" onclick="explainStrategy()">
+          <span id="ai-btn-text">✦ Generate research note</span>
+        </button>
+      </div>
+      <div class="ai-out" id="ai-out">
+        <span class="ai-placeholder">Run the backtest first, then click to generate a full research note explaining the strategy mechanics, performance metrics and conclusions.</span>
+      </div>
+    </div>
+    </div>
+
+  </div><!-- /results -->
+
+</div>
+
+<script>
+let R = null; // results object
+
+async function runBacktest(force=false) {
+  const btn    = document.getElementById('run-btn');
+  const status = document.getElementById('run-status');
+  const bar    = document.getElementById('loading-bar');
+
+  btn.disabled   = true;
+  btn.textContent = '⏳ Running...';
+  status.textContent = 'Fetching 10 years of price data — ~30 seconds...';
+  bar.style.display = 'block';
+
+  try {
+    // First try to load latest from DB without running
+    if (!force) {
+      const latest = await fetch('/api/momentum/latest').then(r => r.json());
+      if (!latest.error) {
+        R = latest;
+        renderResults(R);
+        status.textContent = `Loaded from cache · Run date: ${R.run_date}`;
+        btn.disabled = false; btn.textContent = '↺ Re-run';
+        bar.style.display = 'none';
+        return;
+      }
+    }
+
+    const res  = await fetch('/api/momentum/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ force_new: force }),
+    });
+    const json = await res.json();
+    if (json.error) throw new Error(json.error);
+
+    R = json;
+    renderResults(R);
+    status.textContent = `Backtest complete · ${R.strategy.n_months} months · Run: ${R.run_date}`;
+    btn.disabled = false; btn.textContent = '↺ Re-run';
+
+  } catch (e) {
+    status.textContent = 'Error: ' + e.message;
+    status.style.color = 'var(--red)';
+    btn.disabled = false; btn.textContent = '▶ Run Backtest';
+  }
+  bar.style.display = 'none';
+}
+
+function renderResults(r) {
+  document.getElementById('results').style.display = 'block';
+  const s = r.strategy, b = r.benchmark;
+
+  // ── Metrics tables ──
+  const retRows = [
+    ['Total Return',  s.total_return+'%',   b.total_return+'%',   s.total_return > b.total_return],
+    ['CAGR',          s.cagr+'%',           b.cagr+'%',           s.cagr > b.cagr],
+    ['Annual Vol',    s.annual_vol+'%',      b.annual_vol+'%',     s.annual_vol < b.annual_vol],
+    ['Sharpe Ratio',  s.sharpe,             b.sharpe,             s.sharpe > b.sharpe],
+    ['Sortino Ratio', s.sortino,            b.sortino,            s.sortino > b.sortino],
+    ['Max Drawdown',  s.max_drawdown+'%',   b.max_drawdown+'%',   s.max_drawdown > b.max_drawdown],
+    ['Calmar Ratio',  s.calmar,             b.calmar,             s.calmar > b.calmar],
+  ];
+  const tradeRows = [
+    ['Hit Rate',      s.hit_rate+'%',       b.hit_rate+'%',       s.hit_rate > b.hit_rate],
+    ['Avg Win',       '+'+s.avg_win+'%',    '+'+b.avg_win+'%',    s.avg_win > b.avg_win],
+    ['Avg Loss',      s.avg_loss+'%',       b.avg_loss+'%',       s.avg_loss > b.avg_loss],
+    ['Turnover/mo',   s.turnover+'%',       '—',                  true],
+    ['Months',        s.n_months,           b.n_months,           true],
+  ];
+
+  const makeRows = (rows) => rows.map(([label, sv, bv, stratWins]) => {
+    const isNeg = String(sv).includes('-') && !label.includes('Loss');
+    return `<tr>
+      <td>${label}</td>
+      <td class="strat${isNeg?' neg':''}">${sv}</td>
+      <td class="bench">${bv}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('metrics-returns').innerHTML = makeRows(retRows);
+  document.getElementById('metrics-trade').innerHTML   = makeRows(tradeRows);
+
+  // ── Equity curve chart ──
+  const eCtx = document.getElementById('equity-chart');
+  new Chart(eCtx, {
+    type: 'line',
+    data: {
+      labels: r.dates,
+      datasets: [
+        { label: 'Momentum Strategy', data: r.strategy_curve, borderColor: '#1a4a3a', backgroundColor: 'rgba(26,74,58,0.08)', borderWidth: 2.5, pointRadius: 0, fill: true, tension: 0.2 },
+        { label: 'SPY',               data: r.benchmark_curve, borderColor: '#b8960c', backgroundColor: 'transparent', borderWidth: 1.5, pointRadius: 0, fill: false, tension: 0.2, borderDash: [4,3] },
+      ]
+    },
+    options: {
+      responsive: true, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { labels: { color: '#999', font: { family: 'JetBrains Mono', size: 10 }, boxWidth: 10, padding: 10 } },
+        tooltip: { backgroundColor: '#fff', borderColor: '#e0e0e0', borderWidth: 1, padding: 10,
+          titleFont: { family: 'JetBrains Mono', size: 10 }, bodyFont: { family: 'JetBrains Mono', size: 11 },
+          callbacks: { label: c => `  ${c.dataset.label}: ${c.parsed.y.toFixed(1)}` } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#bbb', font: { family: 'JetBrains Mono', size: 10 }, maxTicksLimit: 8 } },
+        y: { grid: { color: '#f5f5f5' }, ticks: { color: '#bbb', font: { family: 'JetBrains Mono', size: 10 } } }
+      }
+    }
+  });
+
+  // ── Drawdown chart ──
+  const ddCtx = document.getElementById('dd-chart');
+  new Chart(ddCtx, {
+    type: 'line',
+    data: {
+      labels: r.dates,
+      datasets: [{
+        label: 'Drawdown',
+        data: r.strategy.drawdown_series,
+        borderColor: '#c0392b', backgroundColor: 'rgba(192,57,43,0.1)',
+        borderWidth: 2, pointRadius: 0, fill: true, tension: 0.2,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: '#fff', borderColor: '#e0e0e0', borderWidth: 1, padding: 10,
+        titleFont: { family: 'JetBrains Mono', size: 10 }, bodyFont: { family: 'JetBrains Mono', size: 11 },
+        callbacks: { label: c => `  Drawdown: ${c.parsed.y.toFixed(2)}%` } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#bbb', font: { family: 'JetBrains Mono', size: 10 }, maxTicksLimit: 8 } },
+        y: { grid: { color: '#f5f5f5' }, ticks: { color: '#bbb', font: { family: 'JetBrains Mono', size: 10 }, callback: v => v.toFixed(1) + '%' } }
+      }
+    }
+  });
+
+  // ── Monthly returns table ──
+  const rows = r.monthly_returns;
+  let tableHTML = '<thead><tr><th>Month</th><th>Strategy</th><th>SPY</th><th>Diff</th></tr></thead><tbody>';
+  rows.slice().reverse().forEach(row => {
+    const sv  = row.strategy;
+    const bv  = row.benchmark;
+    const diff = bv !== null ? +(sv - bv).toFixed(2) : null;
+    const sc  = sv > 0 ? 'ret-pos' : sv < 0 ? 'ret-neg' : 'ret-neu';
+    const bc  = bv > 0 ? 'ret-pos' : bv < 0 ? 'ret-neg' : 'ret-neu';
+    const dc  = diff !== null ? (diff > 0 ? 'ret-pos' : diff < 0 ? 'ret-neg' : 'ret-neu') : 'ret-neu';
+    tableHTML += `<tr>
+      <td style="font-weight:600;text-align:left">${row.date}</td>
+      <td class="${sc}">${sv > 0 ? '+' : ''}${sv.toFixed(2)}%</td>
+      <td class="${bc}">${bv !== null ? (bv > 0 ? '+' : '') + bv.toFixed(2) + '%' : '—'}</td>
+      <td class="${dc}">${diff !== null ? (diff > 0 ? '+' : '') + diff.toFixed(2) + '%' : '—'}</td>
+    </tr>`;
+  });
+  tableHTML += '</tbody>';
+  document.getElementById('monthly-table').innerHTML = tableHTML;
+
+  // ── Holdings ──
+  const latest = r.holdings[r.holdings.length - 1];
+  if (latest) {
+    document.getElementById('holdings-date').textContent = latest.date;
+    document.getElementById('long-holdings').innerHTML = latest.longs.map(h => `
+      <div class="holding-row">
+        <span class="holding-long">${h.ticker} — ${h.name}</span>
+        <span class="holding-sig">${h.signal > 0 ? '+' : ''}${h.signal.toFixed(1)}% mom</span>
+      </div>`).join('');
+    document.getElementById('short-holdings').innerHTML = latest.shorts.map(h => `
+      <div class="holding-row">
+        <span class="holding-short">${h.ticker} — ${h.name}</span>
+        <span class="holding-sig">${h.signal > 0 ? '+' : ''}${h.signal.toFixed(1)}% mom</span>
+      </div>`).join('');
+  }
+
+  // Reset AI
+  document.getElementById('ai-out').innerHTML = '<span class="ai-placeholder">Click to generate the full research note.</span>';
+  document.getElementById('ai-btn').disabled = false;
+  document.getElementById('ai-btn-text').textContent = '✦ Generate research note';
+}
+
+// ── AI research note ──────────────────────────────────────────────────────
+function explainStrategy() {
+  if (!R) return;
+  const btn = document.getElementById('ai-btn'), out = document.getElementById('ai-out');
+  btn.disabled = true; document.getElementById('ai-btn-text').textContent = 'Writing...';
+  out.innerHTML = '<span class="ai-cursor"></span>';
+  let text = '', cachedAt = '', cachedModel = '';
+
+  fetch('/api/momentum/explain', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ run_id: R.run_id, results: R })
+  }).then(res => {
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    function pump() {
+      reader.read().then(({ done, value }) => {
+        if (done) return;
+        dec.decode(value).split('\n').forEach(line => {
+          if (!line.startsWith('data: ')) return;
+          const chunk = line.slice(6);
+          if (chunk === '[DONE]') {
+            btn.disabled = false; document.getElementById('ai-btn-text').textContent = '↺ Regenerate';
+            const cur = out.querySelector('.ai-cursor'); if (cur) cur.remove();
+            let badge = `<div class="ai-badge">✦ Saved · ${cachedModel || 'claude-sonnet-4-6'}`;
+            if (cachedAt) badge += ` · Cache (${new Date(cachedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })})`;
+            out.innerHTML += badge + '</div>'; return;
+          }
+          if (chunk.startsWith('[CACHED]')) { const p = chunk.split('|'); cachedAt = p[1] || ''; cachedModel = p[2] || ''; return; }
+          if (chunk.startsWith('[ERROR]')) { out.innerHTML = `<span style="color:var(--red)">${chunk.replace('[ERROR] ', '')}</span>`; btn.disabled = false; document.getElementById('ai-btn-text').textContent = '✦ Try again'; return; }
+          text += chunk.replace(/\|\|/g, '\n');
+          out.innerHTML = text.split('\n\n').filter(p => p.trim()).map(p => `<p style="margin-bottom:14px">${p.replace(/\n/g, '<br>')}</p>`).join('') + '<span class="ai-cursor"></span>';
+        });
+        pump();
+      });
+    }
+    pump();
+  }).catch(e => { out.innerHTML = `<span style="color:var(--red)">Error: ${e.message}</span>`; btn.disabled = false; document.getElementById('ai-btn-text').textContent = '✦ Try again'; });
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────
+runBacktest();
+</script>
+</body>
+</html>

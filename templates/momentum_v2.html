@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Enhanced Momentum — CostelloeLabs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --green:#1a4a3a; --green-bg:#e8f0ed; --gold:#b8960c; --gold-bg:#fdf6e3;
+      --red:#c0392b; --red-bg:#fdf0ee; --blue:#1a3a6b;
+      --text:#111; --muted:#555; --faint:#999; --border:#e0e0e0;
+      --bg:#fff; --off:#f7f7f5; --radius:6px;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); }
+    nav { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; padding:0 40px; height:64px; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:100; background:var(--bg); }
+    .nav-logo { font-weight:800; font-size:18px; color:var(--green); text-decoration:none; letter-spacing:-.01em; justify-self:start; }
+    .nav-logo span { color:var(--gold); }
+    .nav-centre { display:flex; gap:2px; justify-content:center; }
+    .nav-link { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; color:var(--muted); text-decoration:none; padding:6px 12px; border-radius:var(--radius); border:1px solid transparent; transition:all .15s; white-space:nowrap; }
+    .nav-link:hover { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; }
+    .nav-link.active { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; font-weight:600; }
+    .nav-right { display:flex; justify-content:flex-end; }
+    .nav-home { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--faint); text-decoration:none; }
+    .nav-home:hover { color:var(--green); }
+    .page { max-width:1200px; margin:0 auto; padding:36px 48px 80px; }
+    .eyebrow { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); margin-bottom:6px; }
+    .page-title { font-size:clamp(24px,3vw,38px); font-weight:900; letter-spacing:-.03em; margin-bottom:8px; }
+    .page-sub { font-size:13px; color:var(--muted); line-height:1.6; max-width:580px; margin-bottom:24px; }
+    .slabel { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--faint); margin-bottom:8px; }
+
+    /* Enhancement badges */
+    .enhancements { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:24px; }
+    .enh-badge { font-family:'JetBrains Mono',monospace; font-size:11px; padding:6px 14px; border-radius:999px; border:1.5px solid var(--gold); color:var(--gold); background:var(--gold-bg); }
+
+    /* Run */
+    .run-row { display:flex; gap:10px; align-items:center; margin-bottom:20px; flex-wrap:wrap; }
+    .run-btn { font-family:'Inter',sans-serif; font-size:13px; font-weight:700; background:var(--green); color:#fff; border:none; padding:11px 24px; border-radius:var(--radius); cursor:pointer; transition:all .15s; }
+    .run-btn:hover { background:#0f2d24; }
+    .run-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+    .run-status { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--faint); }
+    .loading-bar { height:3px; background:var(--border); border-radius:2px; overflow:hidden; margin-bottom:20px; display:none; }
+    .loading-bar-fill { height:100%; background:var(--green); animation:loading 2s ease-in-out infinite; }
+    @keyframes loading { 0%{width:0;margin-left:0} 50%{width:60%;margin-left:20%} 100%{width:0;margin-left:100%} }
+
+    /* Universe tabs */
+    .universe-tabs { display:flex; gap:0; border:1.5px solid var(--border); border-radius:var(--radius); overflow:hidden; width:fit-content; margin-bottom:20px; }
+    .utab { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:500; background:var(--bg); border:none; border-right:1px solid var(--border); color:var(--muted); padding:8px 20px; cursor:pointer; transition:all .15s; }
+    .utab:last-child { border-right:none; }
+    .utab.active { background:var(--green); color:#fff; }
+
+    /* Big metrics comparison */
+    .compare-strip { display:grid; grid-template-columns:repeat(4,1fr); gap:1px; background:var(--border); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin-bottom:20px; }
+    .cs-cell { background:var(--bg); padding:14px 16px; }
+    .cs-label { font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:.12em; text-transform:uppercase; color:var(--faint); margin-bottom:4px; }
+    .cs-val { font-size:18px; font-weight:800; letter-spacing:-.02em; line-height:1.2; }
+    .cs-val.green { color:var(--green); }
+    .cs-val.red   { color:var(--red); }
+    .cs-val.gold  { color:var(--gold); }
+    .cs-val.muted { color:var(--muted); }
+    .cs-sub { font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--faint); margin-top:2px; }
+
+    /* Charts */
+    .charts-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+    .chart-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:20px; }
+    .chart-card.full { grid-column:1/-1; }
+    .chart-ttl { font-size:13px; font-weight:800; letter-spacing:-.01em; margin-bottom:2px; }
+    .chart-sub { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-bottom:14px; }
+
+    /* Metrics table */
+    .metrics-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; overflow:hidden; margin-bottom:14px; }
+    .mc-hdr { padding:12px 16px; border-bottom:1px solid var(--border); background:var(--off); font-size:13px; font-weight:800; }
+    .mc-table { width:100%; border-collapse:collapse; }
+    .mc-table th { font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); padding:8px 14px; text-align:left; border-bottom:1px solid var(--border); }
+    .mc-table td { font-family:'JetBrains Mono',monospace; font-size:12px; padding:8px 14px; border-bottom:1px solid var(--border); }
+    .mc-table tr:last-child td { border-bottom:none; }
+    .mc-table .w { color:var(--green); font-weight:700; }
+    .mc-table .l { color:var(--red); }
+    .mc-table .m { color:var(--muted); }
+
+    /* Crash filter info */
+    .filter-card { background:var(--gold-bg); border:1.5px solid #e8d08a; border-radius:var(--radius); padding:14px 18px; margin-bottom:14px; display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+    .filter-stat { display:flex; flex-direction:column; gap:2px; }
+    .filter-num  { font-size:22px; font-weight:900; color:var(--gold); letter-spacing:-.02em; }
+    .filter-lbl  { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--gold); }
+
+    /* Holdings */
+    .holdings-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+    .holdings-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+    .hc-hdr { padding:12px 16px; border-bottom:1px solid var(--border); background:var(--off); display:flex; justify-content:space-between; }
+    .hc-title { font-size:13px; font-weight:800; }
+    .hc-date  { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); }
+    .holding-row { display:flex; justify-content:space-between; padding:8px 16px; border-bottom:1px solid var(--border); font-family:'JetBrains Mono',monospace; font-size:11px; }
+    .holding-row:last-child { border-bottom:none; }
+    .h-long  { color:var(--green); font-weight:600; }
+    .h-short { color:var(--red); font-weight:600; }
+    .h-sig   { color:var(--faint); }
+
+    /* AI */
+    .ai-section { border:1.5px solid var(--border); border-radius:10px; overflow:hidden; }
+    .ai-hdr { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--border); background:var(--off); flex-wrap:wrap; gap:8px; }
+    .ai-btn { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; background:var(--green); color:#fff; border:none; padding:8px 16px; border-radius:999px; cursor:pointer; transition:all .15s; }
+    .ai-btn:hover { background:#0f2d24; }
+    .ai-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+    .ai-out { padding:20px; font-size:14px; line-height:1.8; color:var(--text); min-height:70px; }
+    .ai-placeholder { color:var(--faint); font-style:italic; font-size:13px; }
+    .ai-cursor { display:inline-block; width:2px; height:1em; background:var(--green); margin-left:2px; animation:blink .7s ease-in-out infinite; vertical-align:text-bottom; }
+    .ai-badge { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-top:10px; padding-top:8px; border-top:1px solid var(--border); }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+    @media(max-width:960px){
+      nav { padding:0 16px; } .nav-centre { display:none; }
+      .page { padding:20px 16px 60px; }
+      .charts-grid,.holdings-grid { grid-template-columns:1fr; }
+      .compare-strip { grid-template-columns:repeat(2,1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">Costelloe<span>Labs</span></a>
+  <div class="nav-centre">
+    <a class="nav-link" href="/dashboard">RTR</a>
+    <a class="nav-link" href="/yield-curve">Yield Curve</a>
+    <a class="nav-link" href="/vol-surface">Vol Surface</a>
+    <a class="nav-link" href="/factor-analyzer">Factor Analyzer</a>
+    <a class="nav-link" href="/correlations">Correlations</a>
+    <a class="nav-link" href="/momentum">Momentum v1</a>
+    <a class="nav-link active" href="/momentum-v2">Enhanced Momentum</a>
+  </div>
+  <div class="nav-right">
+    <a class="nav-home" href="/">← All Apps</a>
+  </div>
+</nav>
+
+<div class="page">
+
+  <div class="eyebrow">// 06b — Systematic Strategies</div>
+  <h1 class="page-title">Enhanced Momentum Strategy</h1>
+  <p class="page-sub">Vol-adjusted signal divides raw momentum by realised volatility — equal risk contribution to the ranking. Crash filter exits to flat when SPY breaks its 10-month SMA. Two universes compared: 10 sectors vs 20 multi-asset ETFs.</p>
+
+  <div class="enhancements">
+    <span class="enh-badge">✦ Vol-Adjusted Signal</span>
+    <span class="enh-badge">✦ Crash Filter (SPY 10m SMA)</span>
+    <span class="enh-badge">✦ Sector vs Multi-Asset Universe</span>
+    <span class="enh-badge">✦ No Libraries</span>
+  </div>
+
+  <div class="run-row">
+    <button class="run-btn" id="run-btn" onclick="runBacktest()">▶ Run Enhanced Backtest</button>
+    <div class="run-status" id="run-status">Fetches 10 years of daily data — ~45 seconds first run</div>
+  </div>
+  <div class="loading-bar" id="loading-bar"><div class="loading-bar-fill"></div></div>
+
+  <div id="results" style="display:none">
+
+    <!-- Universe tabs -->
+    <div class="universe-tabs">
+      <button class="utab active" onclick="showUniverse('sector',this)">Sector ETFs (10)</button>
+      <button class="utab" onclick="showUniverse('broad',this)">Multi-Asset (20)</button>
+      <button class="utab" onclick="showUniverse('compare',this)">Compare Both</button>
+    </div>
+
+    <!-- Crash filter info bar -->
+    <div class="filter-card" id="filter-card">
+      <div class="filter-stat"><div class="filter-num" id="flat-months">—</div><div class="filter-lbl">months flat</div></div>
+      <div class="filter-stat"><div class="filter-num" id="active-months">—</div><div class="filter-lbl">months active</div></div>
+      <div class="filter-stat"><div class="filter-num" id="flat-pct">—</div><div class="filter-lbl">% of time protected</div></div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--gold);line-height:1.6">
+        Crash filter active: portfolio went flat when SPY crossed below its 10-month SMA.<br>
+        These were the months most dangerous to be long momentum.
+      </div>
+    </div>
+
+    <!-- Key metrics comparison strip -->
+    <div class="slabel">// Key Metrics vs SPY</div>
+    <div class="compare-strip" id="compare-strip"></div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-ttl">Equity Curve</div>
+        <div class="chart-sub">Indexed to 100 · Strategy vs SPY · shaded = crash filter active</div>
+        <canvas id="equity-chart" style="height:240px"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-ttl">Drawdown</div>
+        <div class="chart-sub">Peak-to-trough · green = strategy · gold = SPY</div>
+        <canvas id="dd-chart" style="height:240px"></canvas>
+      </div>
+    </div>
+
+    <!-- Compare chart (both universes) -->
+    <div class="chart-card full" id="compare-chart-card" style="display:none;margin-bottom:14px">
+      <div class="chart-ttl">Sector vs Multi-Asset vs SPY</div>
+      <div class="chart-sub">All three equity curves on the same axis — indexed to 100</div>
+      <canvas id="compare-chart" style="height:240px"></canvas>
+    </div>
+
+    <!-- Metrics table -->
+    <div class="metrics-card">
+      <div class="mc-hdr" id="metrics-title">Performance Metrics</div>
+      <table class="mc-table">
+        <thead><tr><th>Metric</th><th id="col-strat">Strategy</th><th>SPY</th><th id="col-diff">vs SPY</th></tr></thead>
+        <tbody id="metrics-body"></tbody>
+      </table>
+    </div>
+
+    <!-- Current holdings -->
+    <div class="slabel">// Latest Portfolio Holdings</div>
+    <div class="holdings-grid">
+      <div class="holdings-card">
+        <div class="hc-hdr"><div class="hc-title">Long — Top momentum (vol-adjusted)</div><div class="hc-date" id="holdings-date">—</div></div>
+        <div id="long-holdings"></div>
+      </div>
+      <div class="holdings-card">
+        <div class="hc-hdr"><div class="hc-title">Short — Bottom momentum (vol-adjusted)</div><div class="hc-date">Equal weight each side</div></div>
+        <div id="short-holdings"></div>
+      </div>
+    </div>
+
+    <!-- AI research note -->
+    <div class="ai-section">
+      <div class="ai-hdr">
+        <div>
+          <div class="eyebrow" style="margin-bottom:2px">// Research Note</div>
+          <div style="font-size:14px;font-weight:800;letter-spacing:-.01em">Enhanced Strategy Analysis</div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-top:2px">5-paragraph research note covering enhancements, dual universe comparison, crash filter impact and limitations</div>
+        </div>
+        <button class="ai-btn" id="ai-btn" onclick="explainStrategy()">
+          <span id="ai-btn-text">✦ Generate research note</span>
+        </button>
+      </div>
+      <div class="ai-out" id="ai-out">
+        <span class="ai-placeholder">Run the backtest then click to generate the full research note.</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+let R = null;
+let activeU = 'sector';
+let equityChart = null, ddChart = null, compareChart = null;
+
+async function runBacktest(force=false) {
+  const btn=document.getElementById('run-btn'), status=document.getElementById('run-status');
+  const bar=document.getElementById('loading-bar');
+  btn.disabled=true; btn.textContent='⏳ Running...';
+  status.textContent='Fetching 10 years of data for 21 tickers — ~45 seconds...';
+  bar.style.display='block';
+
+  try {
+    if (!force) {
+      const latest = await fetch('/api/momentum-v2/latest').then(r=>r.json());
+      if (!latest.error && latest.sector && latest.broad) {
+        R = latest; renderAll(); btn.disabled=false; btn.textContent='↺ Re-run';
+        status.textContent=`Loaded from cache · ${R.sector.run_date}`; bar.style.display='none'; return;
+      }
+    }
+    const res  = await fetch('/api/momentum-v2/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({force_new:force})});
+    const json = await res.json();
+    if (json.error) throw new Error(json.error);
+    R = json; renderAll();
+    btn.disabled=false; btn.textContent='↺ Re-run';
+    status.textContent=`Backtest complete · ${R.sector?.run_date || ''}`;
+  } catch(e) {
+    status.textContent='Error: '+e.message; status.style.color='var(--red)';
+    btn.disabled=false; btn.textContent='▶ Run Enhanced Backtest';
+  }
+  bar.style.display='none';
+}
+
+function showUniverse(key, btn) {
+  activeU = key;
+  document.querySelectorAll('.utab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const compareCard = document.getElementById('compare-chart-card');
+  compareCard.style.display = key==='compare' ? 'block' : 'none';
+  if (key !== 'compare') renderUniverse(R[key]);
+  if (key === 'compare') renderCompare();
+}
+
+function renderAll() {
+  document.getElementById('results').style.display='block';
+  const s = R.sector;
+  // Crash filter card
+  const total = s.flat_months + s.active_months;
+  document.getElementById('flat-months').textContent   = s.flat_months;
+  document.getElementById('active-months').textContent = s.active_months;
+  document.getElementById('flat-pct').textContent      = total>0 ? Math.round(s.flat_months/total*100)+'%' : '—';
+  renderUniverse(R.sector);
+  // Reset AI
+  document.getElementById('ai-out').innerHTML='<span class="ai-placeholder">Click to generate the research note.</span>';
+  document.getElementById('ai-btn').disabled=false;
+  document.getElementById('ai-btn-text').textContent='✦ Generate research note';
+}
+
+function renderUniverse(u) {
+  if (!u) return;
+  const s=u.strategy, b=u.benchmark;
+  document.getElementById('col-strat').textContent = u.universe_label||'Strategy';
+  document.getElementById('metrics-title').textContent = `Performance — ${u.universe_label} vs SPY`;
+
+  // Metrics strip
+  const stripDefs = [
+    {label:'CAGR', sk:'cagr', bk:'cagr', suffix:'%', higherBetter:true},
+    {label:'Sharpe', sk:'sharpe', bk:'sharpe', suffix:'', higherBetter:true},
+    {label:'Max Drawdown', sk:'max_drawdown', bk:'max_drawdown', suffix:'%', higherBetter:false},
+    {label:'Calmar', sk:'calmar', bk:'calmar', suffix:'', higherBetter:true},
+  ];
+  document.getElementById('compare-strip').innerHTML = stripDefs.map(d=>{
+    const sv=s[d.sk]||0, bv=b[d.bk]||0;
+    const better = d.higherBetter ? sv>bv : sv>bv; // for drawdown less negative is better
+    const cls = d.sk==='max_drawdown' ? (sv>bv?'red':'green') : (sv>bv?'green':'red');
+    return `<div class="cs-cell">
+      <div class="cs-label">${d.label}</div>
+      <div class="cs-val ${cls}">${sv>0&&d.suffix==='%'?'+':''}${sv}${d.suffix}</div>
+      <div class="cs-sub">SPY: ${bv>0&&d.suffix==='%'?'+':''}${bv}${d.suffix}</div>
+    </div>`;
+  }).join('');
+
+  // Metrics table
+  const rows = [
+    ['Total Return', s.total_return+'%', b.total_return+'%', s.total_return-b.total_return],
+    ['CAGR', s.cagr+'%', b.cagr+'%', s.cagr-b.cagr],
+    ['Annual Vol', s.annual_vol+'%', b.annual_vol+'%', s.annual_vol-b.annual_vol],
+    ['Sharpe', s.sharpe, b.sharpe, s.sharpe-b.sharpe],
+    ['Sortino', s.sortino, b.sortino, s.sortino-b.sortino],
+    ['Max Drawdown', s.max_drawdown+'%', b.max_drawdown+'%', s.max_drawdown-b.max_drawdown],
+    ['Calmar', s.calmar, b.calmar, s.calmar-b.calmar],
+    ['Hit Rate', s.hit_rate+'%', b.hit_rate+'%', s.hit_rate-b.hit_rate],
+    ['Avg Win', '+'+s.avg_win+'%', '+'+b.avg_win+'%', s.avg_win-b.avg_win],
+    ['Avg Loss', s.avg_loss+'%', b.avg_loss+'%', s.avg_loss-b.avg_loss],
+    ['Turnover/mo', s.turnover+'%', '—', null],
+  ];
+  document.getElementById('metrics-body').innerHTML = rows.map(([label,sv,bv,diff])=>{
+    const dc = diff===null?'m':diff>0?'w':'l';
+    const diffStr = diff===null?'—':(diff>0?'+':'')+diff.toFixed(2);
+    return `<tr><td>${label}</td><td class="${diff!==null&&diff>0?'w':diff!==null&&diff<0?'l':'m'}">${sv}</td><td class="m">${bv}</td><td class="${dc}">${diffStr}</td></tr>`;
+  }).join('');
+
+  // Charts
+  drawEquityChart(u);
+  drawDDChart(u);
+
+  // Holdings
+  const latest = u.holdings?.[u.holdings.length-1];
+  if (latest) {
+    document.getElementById('holdings-date').textContent = latest.date;
+    document.getElementById('long-holdings').innerHTML = latest.longs.map(h=>`
+      <div class="holding-row"><span class="h-long">${h.ticker} — ${h.name}</span><span class="h-sig">${(h.signal*100).toFixed(1)}% adj</span></div>`).join('');
+    document.getElementById('short-holdings').innerHTML = latest.shorts.map(h=>`
+      <div class="holding-row"><span class="h-short">${h.ticker} — ${h.name}</span><span class="h-sig">${(h.signal*100).toFixed(1)}% adj</span></div>`).join('');
+  }
+}
+
+function drawEquityChart(u) {
+  if (equityChart) { equityChart.destroy(); equityChart=null; }
+  const ctx = document.getElementById('equity-chart');
+  equityChart = new Chart(ctx, {
+    type:'line',
+    data:{labels:u.dates,datasets:[
+      {label:u.universe_label,data:u.strategy_curve,borderColor:'#1a4a3a',backgroundColor:'rgba(26,74,58,0.07)',borderWidth:2.5,pointRadius:0,fill:true,tension:0.2},
+      {label:'SPY',data:u.benchmark_curve,borderColor:'#b8960c',backgroundColor:'transparent',borderWidth:1.5,pointRadius:0,fill:false,tension:0.2,borderDash:[4,3]},
+    ]},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,
+          titleFont:{family:'JetBrains Mono',size:10},bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y.toFixed(1)}`}}},
+      scales:{x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}}}}}
+  });
+}
+
+function drawDDChart(u) {
+  if (ddChart) { ddChart.destroy(); ddChart=null; }
+  const ctx = document.getElementById('dd-chart');
+  ddChart = new Chart(ctx, {
+    type:'line',
+    data:{labels:u.dates,datasets:[
+      {label:'Strategy DD',data:u.strategy.drawdown_series,borderColor:'#1a4a3a',backgroundColor:'rgba(26,74,58,0.1)',borderWidth:2,pointRadius:0,fill:true,tension:0.2},
+      {label:'SPY DD',data:u.benchmark.drawdown_series,borderColor:'#b8960c',backgroundColor:'transparent',borderWidth:1.5,pointRadius:0,fill:false,tension:0.2,borderDash:[4,3]},
+    ]},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,
+          titleFont:{family:'JetBrains Mono',size:10},bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y.toFixed(2)}%`}}},
+      scales:{x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},callback:v=>v.toFixed(1)+'%'}}}}
+  });
+}
+
+function renderCompare() {
+  if (!R.sector || !R.broad) return;
+  if (compareChart) { compareChart.destroy(); compareChart=null; }
+  const ctx = document.getElementById('compare-chart');
+  compareChart = new Chart(ctx, {
+    type:'line',
+    data:{labels:R.sector.dates,datasets:[
+      {label:'Sector (10)',data:R.sector.strategy_curve,borderColor:'#1a4a3a',backgroundColor:'transparent',borderWidth:2.5,pointRadius:0,fill:false,tension:0.2},
+      {label:'Multi-Asset (20)',data:R.broad.strategy_curve,borderColor:'#6c3483',backgroundColor:'transparent',borderWidth:2.5,pointRadius:0,fill:false,tension:0.2},
+      {label:'SPY',data:R.sector.benchmark_curve,borderColor:'#b8960c',backgroundColor:'transparent',borderWidth:1.5,pointRadius:0,fill:false,tension:0.2,borderDash:[4,3]},
+    ]},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,
+          titleFont:{family:'JetBrains Mono',size:10},bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y.toFixed(1)}`}}},
+      scales:{x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}}}}}
+  });
+}
+
+function explainStrategy() {
+  if (!R) return;
+  const btn=document.getElementById('ai-btn'), out=document.getElementById('ai-out');
+  btn.disabled=true; document.getElementById('ai-btn-text').textContent='Writing...';
+  out.innerHTML='<span class="ai-cursor"></span>';
+  let text='', cachedAt='', cachedModel='';
+  fetch('/api/momentum-v2/explain',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({run_date:R.sector?.run_date||'',sector:R.sector,broad:R.broad})
+  }).then(res=>{
+    const reader=res.body.getReader(), dec=new TextDecoder();
+    function pump(){reader.read().then(({done,value})=>{
+      if(done) return;
+      dec.decode(value).split('\n').forEach(line=>{
+        if(!line.startsWith('data: ')) return;
+        const chunk=line.slice(6);
+        if(chunk==='[DONE]'){
+          btn.disabled=false; document.getElementById('ai-btn-text').textContent='↺ Regenerate';
+          const cur=out.querySelector('.ai-cursor'); if(cur) cur.remove();
+          let badge=`<div class="ai-badge">✦ Saved · ${cachedModel||'claude-sonnet-4-6'}`;
+          if(cachedAt) badge+=` · Cache (${new Date(cachedAt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})})`;
+          out.innerHTML+=badge+'</div>'; return;
+        }
+        if(chunk.startsWith('[CACHED]')){const p=chunk.split('|');cachedAt=p[1]||'';cachedModel=p[2]||'';return;}
+        if(chunk.startsWith('[ERROR]')){out.innerHTML=`<span style="color:var(--red)">${chunk.replace('[ERROR] ','')}</span>`;btn.disabled=false;document.getElementById('ai-btn-text').textContent='✦ Try again';return;}
+        text+=chunk.replace(/\|\|/g,'\n');
+        out.innerHTML=text.split('\n\n').filter(p=>p.trim()).map(p=>`<p style="margin-bottom:14px">${p.replace(/\n/g,'<br>')}</p>`).join('')+'<span class="ai-cursor"></span>';
+      });
+      pump();
+    });}
+    pump();
+  }).catch(e=>{out.innerHTML=`<span style="color:var(--red)">Error: ${e.message}</span>`;btn.disabled=false;document.getElementById('ai-btn-text').textContent='✦ Try again';});
+}
+
+runBacktest();
+</script>
+</body>
+</html>

@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CostelloeLabs — Real Time Reactions</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --green:       #1a4a3a;
+      --green-mid:   #1e5c48;
+      --green-light: #e8f0ed;
+      --gold:        #b8960c;
+      --gold-light:  #f5e9c0;
+      --text:        #111111;
+      --text-muted:  #555555;
+      --text-faint:  #999999;
+      --border:      #e0e0e0;
+      --bg:          #ffffff;
+      --bg-off:      #f7f7f5;
+      --red:         #c0392b;
+      --radius:      6px;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Nav ── */
+    nav {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 48px; height: 64px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      position: sticky; top: 0; z-index: 100;
+    }
+    .nav-logo {
+      font-weight: 800; font-size: 18px;
+      color: var(--green); text-decoration: none; letter-spacing: -0.01em;
+    }
+    .nav-logo span { color: var(--gold); }
+    .nav-links { display: flex; gap: 36px; list-style: none; }
+    .nav-links a {
+      font-size: 14px; font-weight: 500;
+      color: var(--text-muted); text-decoration: none; transition: color 0.15s;
+    }
+    .nav-links a:hover { color: var(--green); }
+
+    /* ── Page tabs ── */
+    .page-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      padding: 0 48px;
+      background: var(--bg);
+    }
+    .page-tab {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px; font-weight: 500;
+      letter-spacing: 0.04em;
+      padding: 14px 20px;
+      border: none; background: none;
+      color: var(--text-faint);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      transition: all 0.15s;
+    }
+    .page-tab:hover { color: var(--green); }
+    .page-tab.active {
+      color: var(--green);
+      border-bottom-color: var(--green);
+    }
+
+    /* ── Page wrapper ── */
+    .page { max-width: 1100px; margin: 0 auto; padding: 48px 48px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── Eyebrow / labels ── */
+    .eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px; font-weight: 500;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--gold); margin-bottom: 12px;
+    }
+    .section-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; font-weight: 500;
+      letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--text-faint); margin-bottom: 10px;
+    }
+
+    /* ── Page title ── */
+    .page-title {
+      font-size: clamp(32px, 4vw, 48px); font-weight: 900;
+      line-height: 1.05; letter-spacing: -0.03em;
+      color: var(--text); margin-bottom: 12px;
+    }
+    .page-subtitle {
+      font-size: 15px; color: var(--text-muted);
+      line-height: 1.6; max-width: 520px; margin-bottom: 28px;
+    }
+    .pills { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 40px; }
+    .pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px; font-weight: 500; color: var(--gold);
+      border: 1.5px solid var(--gold); border-radius: 999px; padding: 5px 14px;
+    }
+
+    /* ── Series switcher ── */
+    .switcher-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 28px; }
+    .series-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px; font-weight: 500;
+      background: var(--bg); border: 1.5px solid var(--border);
+      color: var(--text-muted); padding: 6px 16px;
+      border-radius: 999px; cursor: pointer; transition: all 0.15s;
+    }
+    .series-btn:hover { border-color: var(--green); color: var(--green); }
+    .series-btn.active { background: var(--green); border-color: var(--green); color: #fff; }
+
+    /* ── Stats grid ── */
+    .stats {
+      display: grid; grid-template-columns: repeat(6, 1fr);
+      gap: 1px; background: var(--border);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden; margin-bottom: 20px;
+    }
+    .stat { background: var(--bg); padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 5px; }
+    .stat-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px; font-weight: 500;
+      letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-faint);
+    }
+    .stat-value { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: var(--green); }
+    .stat-value.down    { color: var(--red); }
+    .stat-value.neutral { color: var(--text); }
+
+    /* ── Chart card ── */
+    .chart-card {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 28px;
+      margin-bottom: 16px; position: relative; min-height: 340px;
+    }
+    .chart-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; }
+    .chart-series-name { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 3px; }
+    .chart-series-meta { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-faint); }
+    .live-badge { display: flex; align-items: center; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--green); }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: blink 2s ease-in-out infinite; }
+    .chart-overlay {
+      position: absolute; inset: 0; display: flex;
+      align-items: center; justify-content: center;
+      font-family: 'JetBrains Mono', monospace; font-size: 12px;
+      color: var(--text-faint); border-radius: var(--radius); background: var(--bg);
+    }
+
+    /* ── Status bar ── */
+    .footer-strip {
+      border-top: 1px solid var(--border); padding: 14px 0 0;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .status { display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-faint); }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: blink 2s ease-in-out infinite; }
+    .status-dot.error   { background: var(--red); animation: none; }
+    .status-dot.loading { background: var(--border); animation: none; }
+    .source-tag { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-faint); }
+
+    /* ── REACTIONS TAB ── */
+
+    /* Event type filter tabs */
+    .event-type-tabs { display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
+    .event-type-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px; font-weight: 500;
+      background: var(--bg); border: 1.5px solid var(--border);
+      color: var(--text-muted); padding: 6px 18px;
+      border-radius: 999px; cursor: pointer; transition: all 0.15s;
+    }
+    .event-type-btn:hover { border-color: var(--green); color: var(--green); }
+    .event-type-btn.active { background: var(--green); border-color: var(--green); color: #fff; }
+
+    /* Events list */
+    .events-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-bottom: 32px; }
+
+    .event-card {
+      border: 1.5px solid var(--border); border-radius: var(--radius);
+      padding: 18px 20px; cursor: pointer; transition: all 0.15s;
+      background: var(--bg);
+    }
+    .event-card:hover { border-color: var(--green); background: var(--green-light); }
+    .event-card.selected { border-color: var(--green); background: var(--green-light); }
+
+    .event-card-type {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px; font-weight: 500; letter-spacing: 0.14em;
+      text-transform: uppercase; color: var(--gold); margin-bottom: 6px;
+    }
+    .event-card-date { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+    .event-card-numbers { display: flex; gap: 16px; margin-top: 10px; }
+    .event-card-num { display: flex; flex-direction: column; gap: 2px; }
+    .event-card-num-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-faint); letter-spacing: 0.08em; text-transform: uppercase; }
+    .event-card-num-val { font-size: 15px; font-weight: 700; color: var(--text); }
+    .surprise-positive { color: var(--green); }
+    .surprise-negative { color: var(--red); }
+    .surprise-neutral  { color: var(--text-muted); }
+
+    /* Reaction chart area */
+    .reaction-section { display: none; }
+    .reaction-section.visible { display: block; }
+    .reaction-event-header {
+      background: var(--bg-off); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px 24px;
+      margin-bottom: 20px; display: flex; gap: 32px; align-items: center; flex-wrap: wrap;
+    }
+    .reh-item { display: flex; flex-direction: column; gap: 4px; }
+    .reh-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-faint); }
+    .reh-value { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+
+    /* Asset legend */
+    .asset-legend { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 16px; }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-muted); }
+    .legend-dot { width: 10px; height: 3px; border-radius: 2px; }
+
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+
+    @media (max-width: 768px) {
+      nav { padding: 0 20px; }
+      .page { padding: 24px 20px; }
+      .page-tabs { padding: 0 20px; }
+      .stats { grid-template-columns: repeat(3, 1fr); }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav>
+  <a class="nav-logo" href="#">Costelloe<span>Labs</span></a>
+  <ul class="nav-links">
+    <li><a href="#">Workshops</a></li>
+    <li><a href="#">AI in Action</a></li>
+    <li><a href="#">Micro-Lab</a></li>
+    <li><a href="#">About</a></li>
+    <li><a href="#">Contact</a></li>
+  </ul>
+</nav>
+
+<!-- Page tabs -->
+<div class="page-tabs">
+  <button class="page-tab active" onclick="switchTab('macro')">// Macro Data</button>
+  <button class="page-tab" onclick="switchTab('reactions')">// Market Reactions</button>
+</div>
+
+<div class="page">
+
+  <!-- ═══════════════════════════════════════
+       TAB 1 — MACRO DATA
+  ════════════════════════════════════════ -->
+  <div class="tab-panel active" id="tab-macro">
+    <div class="eyebrow">// Real Time Reactions</div>
+    <h1 class="page-title">Macro Data<br>in Real Time</h1>
+    <p class="page-subtitle">Live macroeconomic series from FRED — switch between data sets and track how the economy evolves.</p>
+    <div class="pills">
+      <span class="pill">6 Series</span>
+      <span class="pill">FRED API</span>
+      <span class="pill">5 Years History</span>
+    </div>
+
+    <div class="section-label">// Select series</div>
+    <div class="switcher-row" id="switcher-buttons"></div>
+
+    <div class="stats">
+      <div class="stat"><span class="stat-label">Latest</span><span class="stat-value" id="stat-latest">—</span></div>
+      <div class="stat"><span class="stat-label">1 Year Ago</span><span class="stat-value neutral" id="stat-year-ago">—</span></div>
+      <div class="stat"><span class="stat-label">Change (1yr)</span><span class="stat-value" id="stat-change">—</span></div>
+      <div class="stat"><span class="stat-label">5yr High</span><span class="stat-value neutral" id="stat-high">—</span></div>
+      <div class="stat"><span class="stat-label">5yr Low</span><span class="stat-value neutral" id="stat-low">—</span></div>
+      <div class="stat"><span class="stat-label">Data Points</span><span class="stat-value neutral" id="stat-count">—</span></div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-series-name" id="chart-title">Loading...</div>
+          <div class="chart-series-meta" id="series-meta">—</div>
+        </div>
+        <div class="live-badge"><div class="live-dot"></div><span>Live</span></div>
+      </div>
+      <div class="chart-overlay" id="macro-overlay">Loading data...</div>
+      <canvas id="macro-chart" style="display:none;"></canvas>
+    </div>
+
+    <div class="footer-strip">
+      <div class="status">
+        <div class="status-dot loading" id="macro-status-dot"></div>
+        <span id="macro-status-text">Connecting...</span>
+      </div>
+      <span class="source-tag">Source: Federal Reserve Bank of St. Louis (FRED)</span>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       TAB 2 — MARKET REACTIONS
+  ════════════════════════════════════════ -->
+  <div class="tab-panel" id="tab-reactions">
+    <div class="eyebrow">// Market Reactions</div>
+    <h1 class="page-title">How Markets<br>Respond</h1>
+    <p class="page-subtitle">Select a macro event to see how equities, FX, rates and volatility reacted in the hours around the release.</p>
+    <div class="pills">
+      <span class="pill" id="pill-events-count">— Events</span>
+      <span class="pill">5 Assets</span>
+      <span class="pill">Intraday Bars</span>
+    </div>
+
+    <div class="section-label">// Filter by event type</div>
+    <div class="event-type-tabs" id="event-type-tabs">
+      <button class="event-type-btn active" data-type="ALL" onclick="filterEvents('ALL', this)">All</button>
+    </div>
+
+    <div class="section-label">// Select an event</div>
+    <div class="events-grid" id="events-grid">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-faint);padding:20px 0;">
+        Loading events...
+      </div>
+    </div>
+
+    <!-- Reaction chart — shown after selecting an event -->
+    <div class="reaction-section" id="reaction-section">
+
+      <div class="section-label">// Market reaction</div>
+
+      <!-- Event summary bar -->
+      <div class="reaction-event-header" id="reaction-event-header"></div>
+
+      <!-- Asset legend -->
+      <div class="asset-legend" id="asset-legend"></div>
+
+      <!-- Chart -->
+      <div class="chart-card" style="min-height:400px;">
+        <div class="chart-overlay" id="reaction-overlay">Select an event above</div>
+        <canvas id="reaction-chart" style="display:none;"></canvas>
+      </div>
+
+      <div class="footer-strip">
+        <div class="status">
+          <div class="status-dot loading" id="reaction-status-dot"></div>
+          <span id="reaction-status-text">—</span>
+        </div>
+        <span class="source-tag">Price data: Yahoo Finance</span>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<script>
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+const state = {
+  activeSeries:  "FEDFUNDS",
+  catalogue:     [],
+  macroChart:    null,
+  reactionChart: null,
+  events:        [],
+  filteredEvents:[],
+  activeEventId: null,
+  activeFilter:  "ALL",
+};
+
+// ── Asset config ────────────────────────────────────────
+const ASSET_CONFIG = {
+  "SPY":      { label: "S&P 500",     colour: "#1a4a3a" },
+  "EURUSD=X": { label: "EUR/USD",     colour: "#b8960c" },
+  "TLT":      { label: "20Y Treasury",colour: "#2980b9" },
+  "^VIX":     { label: "VIX",         colour: "#c0392b" },
+  "DX-Y.NYB": { label: "DXY",         colour: "#8e44ad" },
+};
+
+// ── Tab switching ───────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".page-tab").forEach(b => b.classList.remove("active"));
+  document.getElementById(`tab-${tab}`).classList.add("active");
+  event.target.classList.add("active");
+
+  // Lazy-load reactions tab on first visit
+  if (tab === "reactions" && state.events.length === 0) {
+    loadEvents();
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// TAB 1 — MACRO DATA
+// ═══════════════════════════════════════════════════════
+const SHORT_LABELS = {
+  FEDFUNDS: "Fed Funds", CPIAUCSL: "CPI", PAYEMS: "NFP",
+  DGS10: "10Y Yield", UNRATE: "Unemployment", MANEMP: "PMI Proxy",
+};
+const SERIES_COLOURS = {
+  FEDFUNDS: "#1a4a3a", CPIAUCSL: "#b8960c", PAYEMS: "#1a4a3a",
+  DGS10: "#b8960c", UNRATE: "#1a4a3a", MANEMP: "#b8960c",
+};
+
+function formatValue(value, unit) {
+  if (!unit) return value.toFixed(2);
+  const u = unit.toLowerCase();
+  if (u.includes("percent"))   return value.toFixed(2) + "%";
+  if (u.includes("thousands")) return (value / 1000).toFixed(1) + "M";
+  if (u.includes("index"))     return value.toFixed(1);
+  return value.toFixed(2);
+}
+
+function buildSwitcher(catalogue) {
+  const container = document.getElementById("switcher-buttons");
+  container.innerHTML = "";
+  catalogue.forEach(s => {
+    const btn = document.createElement("button");
+    btn.className   = "series-btn" + (s.series_id === state.activeSeries ? " active" : "");
+    btn.textContent = SHORT_LABELS[s.series_id] || s.series_id;
+    btn.addEventListener("click", () => {
+      state.activeSeries = s.series_id;
+      document.querySelectorAll(".series-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      loadSeries(s.series_id);
+    });
+    container.appendChild(btn);
+  });
+}
+
+function updateStats(data, unit) {
+  const values  = data.map(d => d.value);
+  const latest  = values[values.length - 1];
+  const yearAgo = values[values.length - 13] ?? values[0];
+  const change  = latest - yearAgo;
+
+  document.getElementById("stat-latest").textContent   = formatValue(latest, unit);
+  document.getElementById("stat-year-ago").textContent = formatValue(yearAgo, unit);
+  document.getElementById("stat-high").textContent     = formatValue(Math.max(...values), unit);
+  document.getElementById("stat-low").textContent      = formatValue(Math.min(...values), unit);
+  document.getElementById("stat-count").textContent    = data.length;
+
+  const fmtChange = (change >= 0 ? "+" : "") + formatValue(change, unit);
+  const el = document.getElementById("stat-change");
+  el.textContent = fmtChange;
+  el.className   = "stat-value " + (change < 0 ? "down" : "");
+}
+
+async function loadSeries(seriesId) {
+  document.getElementById("macro-overlay").style.display  = "flex";
+  document.getElementById("macro-overlay").textContent    = "Loading...";
+  document.getElementById("macro-overlay").style.color    = "var(--text-faint)";
+  document.getElementById("macro-chart").style.display    = "none";
+  document.getElementById("macro-status-dot").className   = "status-dot loading";
+
+  try {
+    const res  = await fetch(`/api/series?id=${seriesId}`);
+    const json = await res.json();
+    if (json.error) throw new Error(json.error);
+
+    document.getElementById("chart-title").textContent  = json.series_name;
+    document.getElementById("series-meta").textContent  =
+      `${json.frequency} · ${json.unit} · FRED: ${json.series_id}`;
+
+    updateStats(json.data, json.unit);
+
+    const colour = SERIES_COLOURS[seriesId] || "#1a4a3a";
+    if (state.macroChart) { state.macroChart.destroy(); state.macroChart = null; }
+
+    document.getElementById("macro-overlay").style.display = "none";
+    const canvas = document.getElementById("macro-chart");
+    canvas.style.display = "block";
+
+    state.macroChart = new Chart(canvas, {
+      type: "line",
+      data: {
+        labels: json.data.map(d => d.date),
+        datasets: [{
+          data:             json.data.map(d => d.value),
+          borderColor:      colour,
+          backgroundColor:  colour + "14",
+          borderWidth:      2, pointRadius: 0, pointHoverRadius: 5,
+          fill: true, tension: 0.3,
+        }]
+      },
+      options: {
+        responsive: true,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: "#fff", borderColor: "#e0e0e0", borderWidth: 1,
+            titleColor: "#999", bodyColor: colour,
+            bodyFont: { family: "JetBrains Mono", size: 13, weight: "600" },
+            titleFont: { family: "JetBrains Mono", size: 11 },
+            padding: 12,
+            callbacks: { label: ctx => "  " + formatValue(ctx.parsed.y, json.unit) }
+          }
+        },
+        scales: {
+          x: { grid: { color: "#f0f0f0" }, ticks: { color: "#bbb", font: { family: "JetBrains Mono", size: 11 }, maxTicksLimit: 10 } },
+          y: { grid: { color: "#f0f0f0" }, ticks: { color: "#bbb", font: { family: "JetBrains Mono", size: 11 }, callback: v => formatValue(v, json.unit) } }
+        }
+      }
+    });
+
+    document.getElementById("macro-status-dot").className    = "status-dot";
+    document.getElementById("macro-status-text").textContent = `${json.count} observations loaded`;
+
+  } catch (err) {
+    document.getElementById("macro-overlay").textContent = "Error: " + err.message;
+    document.getElementById("macro-overlay").style.color = "var(--red)";
+    document.getElementById("macro-status-dot").className = "status-dot error";
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// TAB 2 — MARKET REACTIONS
+// ═══════════════════════════════════════════════════════
+
+function surpriseClass(surprise) {
+  if (surprise === null || surprise === undefined) return "surprise-neutral";
+  if (surprise > 0) return "surprise-positive";
+  if (surprise < 0) return "surprise-negative";
+  return "surprise-neutral";
+}
+
+function surpriseLabel(surprise, unit) {
+  if (surprise === null || surprise === undefined) return "—";
+  const sign = surprise > 0 ? "+" : "";
+  return `${sign}${surprise.toFixed(2)} ${unit || ""}`;
+}
+
+async function loadEvents() {
+  try {
+    const res = await fetch("/api/events");
+    state.events = await res.json();
+
+    // Build type filter buttons
+    const types = [...new Set(state.events.map(e => e.event_type))].sort();
+    const tabsEl = document.getElementById("event-type-tabs");
+    tabsEl.innerHTML = `<button class="event-type-btn active" data-type="ALL" onclick="filterEvents('ALL', this)">All</button>`;
+    types.forEach(t => {
+      tabsEl.innerHTML += `<button class="event-type-btn" data-type="${t}" onclick="filterEvents('${t}', this)">${t}</button>`;
+    });
+
+    document.getElementById("pill-events-count").textContent = `${state.events.length} Events`;
+
+    filterEvents("ALL", document.querySelector(".event-type-btn"));
+
+  } catch (err) {
+    document.getElementById("events-grid").innerHTML =
+      `<div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--red);">Error loading events: ${err.message}</div>`;
+  }
+}
+
+function filterEvents(type, btn) {
+  state.activeFilter = type;
+  document.querySelectorAll(".event-type-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+
+  state.filteredEvents = type === "ALL"
+    ? state.events
+    : state.events.filter(e => e.event_type === type);
+
+  renderEventCards();
+}
+
+function renderEventCards() {
+  const grid = document.getElementById("events-grid");
+
+  if (state.filteredEvents.length === 0) {
+    grid.innerHTML = `<div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-faint);padding:20px 0;">No events found.</div>`;
+    return;
+  }
+
+  grid.innerHTML = state.filteredEvents.map(evt => `
+    <div class="event-card ${evt.id === state.activeEventId ? 'selected' : ''}"
+         onclick="selectEvent(${evt.id})">
+      <div class="event-card-type">${evt.event_type} · ${evt.release_time} ET</div>
+      <div class="event-card-date">${evt.release_date}</div>
+      <div style="font-size:13px;color:var(--text-muted);margin-bottom:4px;">${evt.event_name}</div>
+      <div class="event-card-numbers">
+        <div class="event-card-num">
+          <span class="event-card-num-label">Actual</span>
+          <span class="event-card-num-val">${evt.actual ?? "—"} ${evt.unit || ""}</span>
+        </div>
+        <div class="event-card-num">
+          <span class="event-card-num-label">Forecast</span>
+          <span class="event-card-num-val">${evt.forecast ?? "—"} ${evt.unit || ""}</span>
+        </div>
+        <div class="event-card-num">
+          <span class="event-card-num-label">Surprise</span>
+          <span class="event-card-num-val ${surpriseClass(evt.surprise)}">
+            ${surpriseLabel(evt.surprise, evt.unit)}
+          </span>
+        </div>
+      </div>
+    </div>
+  `).join("");
+}
+
+async function selectEvent(eventId) {
+  state.activeEventId = eventId;
+
+  // Highlight selected card
+  document.querySelectorAll(".event-card").forEach(c => c.classList.remove("selected"));
+  document.querySelectorAll(".event-card").forEach(c => {
+    if (c.getAttribute("onclick") === `selectEvent(${eventId})`) c.classList.add("selected");
+  });
+
+  // Show reaction section
+  document.getElementById("reaction-section").classList.add("visible");
+  document.getElementById("reaction-overlay").style.display = "flex";
+  document.getElementById("reaction-overlay").textContent   = "Loading market data...";
+  document.getElementById("reaction-chart").style.display   = "none";
+  document.getElementById("reaction-status-dot").className  = "status-dot loading";
+  document.getElementById("reaction-status-text").textContent = "Fetching prices...";
+
+  // Scroll to chart
+  document.getElementById("reaction-section").scrollIntoView({ behavior: "smooth", block: "start" });
+
+  try {
+    const res  = await fetch(`/api/reaction?event_id=${eventId}`);
+    const json = await res.json();
+    if (json.error) throw new Error(json.error);
+
+    // Render event summary header
+    const evt = json.event;
+    document.getElementById("reaction-event-header").innerHTML = `
+      <div class="reh-item">
+        <span class="reh-label">Event</span>
+        <span class="reh-value">${evt.event_name}</span>
+      </div>
+      <div class="reh-item">
+        <span class="reh-label">Date</span>
+        <span class="reh-value">${evt.release_date}</span>
+      </div>
+      <div class="reh-item">
+        <span class="reh-label">Actual</span>
+        <span class="reh-value">${evt.actual} ${evt.unit || ""}</span>
+      </div>
+      <div class="reh-item">
+        <span class="reh-label">Forecast</span>
+        <span class="reh-value">${evt.forecast} ${evt.unit || ""}</span>
+      </div>
+      <div class="reh-item">
+        <span class="reh-label">Surprise</span>
+        <span class="reh-value ${surpriseClass(evt.surprise)}">${surpriseLabel(evt.surprise, evt.unit)}</span>
+      </div>
+    `;
+
+    // Build datasets for Chart.js
+    const assets  = json.assets;
+    const tickers = Object.keys(assets);
+
+    if (tickers.length === 0) {
+      throw new Error("No price data available for this event. Try a more recent event (within 30 days for 1-min data).");
+    }
+
+    // Build legend
+    document.getElementById("asset-legend").innerHTML = tickers.map(t => {
+      const cfg = ASSET_CONFIG[t] || { label: t, colour: "#999" };
+      return `<div class="legend-item">
+        <div class="legend-dot" style="background:${cfg.colour}"></div>
+        <span>${cfg.label}</span>
+      </div>`;
+    }).join("");
+
+    const datasets = tickers.map(ticker => {
+      const cfg    = ASSET_CONFIG[ticker] || { label: ticker, colour: "#999" };
+      const points = assets[ticker];
+      return {
+        label:           cfg.label,
+        data:            points.map(p => ({ x: p.minutes, y: p.pct })),
+        borderColor:     cfg.colour,
+        backgroundColor: "transparent",
+        borderWidth:     2,
+        pointRadius:     0,
+        pointHoverRadius: 4,
+        tension:         0.2,
+      };
+    });
+
+    // Draw chart
+    if (state.reactionChart) { state.reactionChart.destroy(); state.reactionChart = null; }
+
+    document.getElementById("reaction-overlay").style.display = "none";
+    const canvas = document.getElementById("reaction-chart");
+    canvas.style.display = "block";
+
+    state.reactionChart = new Chart(canvas, {
+      type: "line",
+      data: { datasets },
+      options: {
+        responsive: true,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { display: false },  // we use custom legend above
+          tooltip: {
+            backgroundColor: "#fff", borderColor: "#e0e0e0", borderWidth: 1,
+            titleColor: "#999", padding: 12,
+            titleFont: { family: "JetBrains Mono", size: 11 },
+            bodyFont:  { family: "JetBrains Mono", size: 12, weight: "600" },
+            callbacks: {
+              title: items => `t = ${parseFloat(items[0].parsed.x).toFixed(0)} min`,
+              label: ctx => `  ${ctx.dataset.label}: ${ctx.parsed.y >= 0 ? "+" : ""}${ctx.parsed.y.toFixed(3)}%`,
+              labelColor: ctx => ({ borderColor: ctx.dataset.borderColor, backgroundColor: ctx.dataset.borderColor }),
+            }
+          },
+          // Vertical line at t=0 (moment of release)
+          annotation: undefined,
+        },
+        scales: {
+          x: {
+            type: "linear",
+            title: {
+              display: true,
+              text: "Minutes from release",
+              font: { family: "JetBrains Mono", size: 11 },
+              color: "#999",
+            },
+            grid: { color: "#f0f0f0" },
+            ticks: {
+              color: "#bbb",
+              font: { family: "JetBrains Mono", size: 11 },
+              callback: v => (v >= 0 ? "+" : "") + v + "m",
+            }
+          },
+          y: {
+            title: {
+              display: true,
+              text: "% change from release price",
+              font: { family: "JetBrains Mono", size: 11 },
+              color: "#999",
+            },
+            grid: { color: "#f0f0f0" },
+            ticks: {
+              color: "#bbb",
+              font: { family: "JetBrains Mono", size: 11 },
+              callback: v => (v >= 0 ? "+" : "") + v.toFixed(2) + "%",
+            }
+          }
+        }
+      }
+    });
+
+    // Draw vertical line at x=0 (release moment) manually after render
+    const originalDraw = state.reactionChart.draw.bind(state.reactionChart);
+    state.reactionChart.draw = function() {
+      originalDraw();
+      const chart  = state.reactionChart;
+      const ctx    = chart.ctx;
+      const xScale = chart.scales.x;
+      const yScale = chart.scales.y;
+      const x      = xScale.getPixelForValue(0);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(x, yScale.top);
+      ctx.lineTo(x, yScale.bottom);
+      ctx.strokeStyle = "#1a4a3a";
+      ctx.lineWidth   = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.stroke();
+
+      ctx.font         = "10px JetBrains Mono";
+      ctx.fillStyle    = "#1a4a3a";
+      ctx.textAlign    = "center";
+      ctx.fillText("Release", x, yScale.top - 6);
+      ctx.restore();
+    };
+    state.reactionChart.draw();
+
+    const totalPoints = tickers.reduce((sum, t) => sum + assets[t].length, 0);
+    document.getElementById("reaction-status-dot").className    = "status-dot";
+    document.getElementById("reaction-status-text").textContent =
+      `${tickers.length} assets · ${totalPoints} price points loaded`;
+
+  } catch (err) {
+    document.getElementById("reaction-overlay").style.display = "flex";
+    document.getElementById("reaction-overlay").textContent   = err.message;
+    document.getElementById("reaction-overlay").style.color   = "var(--red)";
+    document.getElementById("reaction-status-dot").className  = "status-dot error";
+    document.getElementById("reaction-status-text").textContent = "Failed to load reaction data";
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════
+async function init() {
+  try {
+    const res      = await fetch("/api/catalogue");
+    state.catalogue = await res.json();
+    buildSwitcher(state.catalogue);
+    await loadSeries(state.activeSeries);
+  } catch (err) {
+    document.getElementById("macro-status-dot").className    = "status-dot error";
+    document.getElementById("macro-status-text").textContent = "Could not reach server: " + err.message;
+  }
+}
+
+init();
+</script>
+</body>
+</html>

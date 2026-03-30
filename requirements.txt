@@ -1,0 +1,15 @@
+flask==3.0.3
+flask-cors==4.0.1
+anthropic==0.28.0
+python-dotenv==1.0.1
+requests==2.32.3
+yfinance==1.1.0
+pandas==2.3.3
+numpy
+gunicorn==22.0.0
+psycopg2-binary==2.9.9
+scikit-learn
+xgboost
+lightgbm
+shap
+torch

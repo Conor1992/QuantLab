@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Monte Carlo — CostelloeLabs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --green:#1a4a3a; --green-bg:#e8f0ed; --gold:#b8960c; --gold-bg:#fdf6e3;
+      --red:#c0392b; --red-bg:#fdf0ee; --blue:#1a3a6b; --purple:#6c3483;
+      --text:#111; --muted:#555; --faint:#999; --border:#e0e0e0;
+      --bg:#fff; --off:#f7f7f5; --radius:6px;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); }
+
+    .page { max-width:1200px; margin:0 auto; padding:36px 48px 80px; }
+    .eyebrow { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); margin-bottom:6px; }
+    .page-title { font-size:clamp(24px,3vw,38px); font-weight:900; letter-spacing:-.03em; margin-bottom:8px; }
+    .page-sub { font-size:13px; color:var(--muted); line-height:1.6; max-width:580px; margin-bottom:24px; }
+    .slabel { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--faint); margin-bottom:8px; }
+
+    /* ── Parameters panel ── */
+    .params-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; margin-bottom:14px; }
+    .params-card { background:var(--off); border:1px solid var(--border); border-radius:10px; padding:18px 20px; }
+    .pc-title { font-size:13px; font-weight:800; letter-spacing:-.01em; margin-bottom:14px; }
+    .field { display:flex; flex-direction:column; gap:5px; margin-bottom:10px; }
+    .field label { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); }
+    .field input, .field select {
+      font-family:'JetBrains Mono',monospace; font-size:13px;
+      background:var(--bg); border:1.5px solid var(--border);
+      border-radius:var(--radius); padding:8px 10px; color:var(--text);
+      outline:none; transition:border-color .15s; width:100%;
+    }
+    .field input:focus, .field select:focus { border-color:var(--green); }
+    .field-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .ticker-row { display:flex; gap:6px; }
+    .fetch-btn { font-family:'JetBrains Mono',monospace; font-size:11px; background:var(--green); color:#fff; border:none; padding:8px 14px; border-radius:var(--radius); cursor:pointer; transition:all .15s; white-space:nowrap; }
+    .fetch-btn:hover { background:#0f2d24; }
+    .fetch-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+    .param-hint { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--green); margin-top:4px; }
+
+    /* ── Run button ── */
+    .run-row { display:flex; gap:10px; align-items:center; margin-bottom:14px; }
+    .run-btn { font-family:'Inter',sans-serif; font-size:14px; font-weight:700; background:var(--green); color:#fff; border:none; padding:12px 28px; border-radius:var(--radius); cursor:pointer; transition:all .15s; }
+    .run-btn:hover { background:#0f2d24; }
+    .run-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+    .run-status { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--faint); }
+    .loading-bar { height:3px; background:var(--border); border-radius:2px; overflow:hidden; margin-bottom:20px; display:none; }
+    .loading-fill { height:100%; background:var(--green); animation:load 1.8s ease-in-out infinite; }
+    @keyframes load { 0%{width:0;margin-left:0} 50%{width:60%;margin-left:20%} 100%{width:0;margin-left:100%} }
+
+    /* ── Results ── */
+    .model-tabs { display:flex; gap:0; border:1.5px solid var(--border); border-radius:var(--radius); overflow:hidden; width:fit-content; margin-bottom:16px; }
+    .mtab { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; background:var(--bg); border:none; border-right:1px solid var(--border); color:var(--muted); padding:7px 18px; cursor:pointer; transition:all .15s; }
+    .mtab:last-child { border-right:none; }
+    .mtab.active { background:var(--green); color:#fff; }
+
+    /* ── Charts ── */
+    .charts-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+    .chart-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:20px; }
+    .chart-card.full { grid-column:1/-1; }
+    .chart-ttl { font-size:13px; font-weight:800; letter-spacing:-.01em; margin-bottom:2px; }
+    .chart-sub { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-bottom:14px; }
+
+    /* ── Stats strip ── */
+    .stats-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:1px; background:var(--border); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin-bottom:14px; }
+    .sg-cell { background:var(--bg); padding:12px 16px; }
+    .sg-lbl { font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:.12em; text-transform:uppercase; color:var(--faint); margin-bottom:4px; }
+    .sg-val { font-size:16px; font-weight:800; letter-spacing:-.02em; color:var(--green); }
+    .sg-val.red { color:var(--red); }
+    .sg-sub { font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--faint); margin-top:2px; }
+
+    /* ── Option pricing table ── */
+    .opt-table { width:100%; border-collapse:collapse; font-family:'JetBrains Mono',monospace; font-size:12px; }
+    .opt-table th { font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); padding:8px 14px; text-align:left; border-bottom:1px solid var(--border); }
+    .opt-table td { padding:8px 14px; border-bottom:1px solid var(--border); }
+    .opt-table tr:last-child td { border-bottom:none; }
+    .opt-table .hi { color:var(--green); font-weight:700; }
+    .opt-table .lo { color:var(--red); }
+
+    /* ── VaR table ── */
+    .var-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+    .var-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+    .vc-hdr { padding:12px 16px; border-bottom:1px solid var(--border); background:var(--off); font-size:13px; font-weight:800; }
+    .var-table { width:100%; border-collapse:collapse; font-family:'JetBrains Mono',monospace; font-size:12px; }
+    .var-table th { font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); padding:8px 14px; text-align:left; border-bottom:1px solid var(--border); }
+    .var-table td { padding:8px 14px; border-bottom:1px solid var(--border); }
+    .var-table tr:last-child td { border-bottom:none; }
+    .var-table .bad { color:var(--red); font-weight:700; }
+    .var-table .worse { color:#8b0000; font-weight:700; }
+
+    /* ── AI section ── */
+    .ai-section { border:1.5px solid var(--border); border-radius:10px; overflow:hidden; }
+    .ai-hdr { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--border); background:var(--off); flex-wrap:wrap; gap:8px; }
+    .ai-btn { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; background:var(--green); color:#fff; border:none; padding:8px 16px; border-radius:999px; cursor:pointer; transition:all .15s; }
+    .ai-btn:hover { background:#0f2d24; }
+    .ai-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+    .ai-out { padding:20px; font-size:14px; line-height:1.8; color:var(--text); min-height:70px; }
+    .ai-placeholder { color:var(--faint); font-style:italic; font-size:13px; }
+    .ai-cursor { display:inline-block; width:2px; height:1em; background:var(--green); margin-left:2px; animation:blink .7s ease-in-out infinite; vertical-align:text-bottom; }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+    @media(max-width:960px){
+   .nav-centre { display:none; }
+      .page { padding:20px 16px 60px; }
+      .params-grid,.charts-grid,.var-grid { grid-template-columns:1fr; }
+      .stats-grid { grid-template-columns:repeat(2,1fr); }
+    }
+    nav {
+      display:grid;
+      grid-template-columns:auto 1fr auto;
+      align-items:center;
+      padding:0 24px;
+      height:56px;
+      border-bottom:1px solid var(--border);
+      position:sticky; top:0; z-index:100; background:var(--bg);
+      gap:12px;
+    }
+    .nav-logo { font-weight:800; font-size:17px; color:var(--green); text-decoration:none; letter-spacing:-.01em; white-space:nowrap; }
+    .nav-logo span { color:var(--gold); }
+    .nav-centre { display:flex; gap:2px; justify-content:center; flex-wrap:wrap; }
+    .nav-link {
+      font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500;
+      color:var(--muted); text-decoration:none; padding:5px 9px;
+      border-radius:var(--radius); border:1px solid transparent; transition:all .15s;
+      white-space:nowrap;
+    }
+    .nav-link:hover { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; }
+    .nav-link.active { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; font-weight:600; }
+    .nav-right { display:flex; justify-content:flex-end; white-space:nowrap; }
+    .nav-home { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); text-decoration:none; transition:color .15s; }
+    .nav-home:hover { color:var(--green); }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">Costelloe<span>Labs</span></a>
+  <div class="nav-centre">
+    <a class="nav-link" href="/dashboard">RTR</a>
+    <a class="nav-link" href="/yield-curve">Yield Curve</a>
+    <a class="nav-link" href="/vol-surface">Vol Surface</a>
+    <a class="nav-link" href="/factor-analyzer">Factor</a>
+    <a class="nav-link" href="/correlations">Correlations</a>
+    <a class="nav-link" href="/momentum">Momentum</a>
+    <a class="nav-link active" href="/monte-carlo">Monte Carlo</a>
+    <a class="nav-link" href="/vol-targeting">Vol Targeting</a>
+  </div>
+  <div class="nav-right">
+    <a class="nav-home" href="/">← All Apps</a>
+  </div>
+</nav>
+
+<div class="page">
+
+  <div class="eyebrow">// 07 — Probabilistic Modelling</div>
+  <h1 class="page-title">Monte Carlo Simulator</h1>
+  <p class="page-sub">GBM and Merton Jump Diffusion — 10,000 simulated paths. Portfolio outcomes, option pricing vs Black-Scholes, VaR and CVaR. Pull real parameters from any ticker or set them manually.</p>
+
+  <!-- Parameters -->
+  <div class="params-grid">
+
+    <!-- Asset parameters -->
+    <div class="params-card">
+      <div class="pc-title">Asset Parameters</div>
+      <div class="field">
+        <label>Ticker (pulls real drift + vol)</label>
+        <div class="ticker-row">
+          <input id="p-ticker" type="text" placeholder="e.g. SPY, AAPL" style="text-transform:uppercase"/>
+          <button class="fetch-btn" id="fetch-btn" onclick="fetchParams()">Fetch →</button>
+        </div>
+        <div class="param-hint" id="param-hint" style="display:none"></div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>S₀ — Current Price</label>
+          <input id="p-s0" type="number" value="500" step="1"/>
+        </div>
+        <div class="field">
+          <label>μ — Annual Drift (%)</label>
+          <input id="p-mu" type="number" value="12" step="0.5"/>
+        </div>
+      </div>
+      <div class="field">
+        <label>σ — Annual Volatility (%)</label>
+        <input id="p-sigma" type="number" value="18" step="0.5"/>
+      </div>
+    </div>
+
+    <!-- Simulation parameters -->
+    <div class="params-card">
+      <div class="pc-title">Simulation Parameters</div>
+      <div class="field-row">
+        <div class="field">
+          <label>T — Horizon (years)</label>
+          <input id="p-T" type="number" value="1" step="0.25" min="0.25" max="10"/>
+        </div>
+        <div class="field">
+          <label>Paths</label>
+          <select id="p-paths">
+            <option value="1000">1,000 (fast)</option>
+            <option value="5000" selected>5,000</option>
+            <option value="10000">10,000 (slow)</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>K — Option Strike</label>
+          <input id="p-K" type="number" placeholder="ATM (leave blank)"/>
+        </div>
+        <div class="field">
+          <label>r — Risk-Free Rate (%)</label>
+          <input id="p-r" type="number" value="5" step="0.25"/>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Portfolio Value (£)</label>
+          <input id="p-portfolio" type="number" value="10000" step="1000"/>
+        </div>
+        <div class="field">
+          <label>Option Type</label>
+          <select id="p-opt-type">
+            <option value="call" selected>Call</option>
+            <option value="put">Put</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Jump parameters -->
+    <div class="params-card">
+      <div class="pc-title">Merton Jump Parameters</div>
+      <div class="field">
+        <label>λ — Jump Intensity (jumps/year)</label>
+        <input id="p-lambda" type="number" value="0.75" step="0.25" min="0" max="5"/>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>μ_J — Avg Jump Size (%)</label>
+          <input id="p-muj" type="number" value="-10" step="1"/>
+        </div>
+        <div class="field">
+          <label>σ_J — Jump Size Vol (%)</label>
+          <input id="p-sigmaj" type="number" value="15" step="1" min="1"/>
+        </div>
+      </div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);line-height:1.6;margin-top:8px">
+        Default: 0.75 jumps/yr averaging −10% each. Models crash risk and fat tails not captured by GBM.
+      </div>
+    </div>
+  </div>
+
+  <div class="run-row">
+    <button class="run-btn" id="run-btn" onclick="runSim()">▶ Run 10,000 Simulations</button>
+    <div class="run-status" id="run-status">Configure parameters then click run — takes ~10 seconds</div>
+  </div>
+  <div class="loading-bar" id="loading-bar"><div class="loading-fill"></div></div>
+
+  <!-- Results -->
+  <div id="results" style="display:none">
+
+    <div class="model-tabs">
+      <button class="mtab active" onclick="showModel('gbm',this)">GBM</button>
+      <button class="mtab" onclick="showModel('merton',this)">Merton Jump</button>
+      <button class="mtab" onclick="showModel('compare',this)">Compare</button>
+    </div>
+
+    <!-- Stats strip -->
+    <div class="stats-grid" id="stats-strip"></div>
+
+    <!-- Path + Distribution charts -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-ttl">Simulated Price Paths</div>
+        <div class="chart-sub" id="paths-sub">200 of 5,000 paths shown · GBM</div>
+        <canvas id="paths-chart" style="height:260px"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-ttl">Terminal Price Distribution</div>
+        <div class="chart-sub" id="dist-sub">Histogram of terminal prices · log-normal shape</div>
+        <canvas id="dist-chart" style="height:260px"></canvas>
+      </div>
+    </div>
+
+    <!-- Compare chart (full width) -->
+    <div class="chart-card full" id="compare-chart-card" style="display:none;margin-bottom:14px">
+      <div class="chart-ttl">GBM vs Merton — Terminal Distribution</div>
+      <div class="chart-sub">Both models overlaid · Merton has fatter left tail</div>
+      <canvas id="compare-chart" style="height:260px"></canvas>
+    </div>
+
+    <!-- Option pricing -->
+    <div class="chart-card" style="margin-bottom:14px">
+      <div class="chart-ttl" style="margin-bottom:10px">Option Pricing — MC vs Black-Scholes</div>
+      <table class="opt-table" id="opt-table">
+        <thead><tr><th>Model</th><th>Call Price</th><th>Put Price</th><th>Std Error</th><th>vs Black-Scholes</th></tr></thead>
+        <tbody id="opt-tbody"></tbody>
+      </table>
+    </div>
+
+    <!-- VaR / CVaR -->
+    <div class="slabel">// Value at Risk &amp; Conditional VaR</div>
+    <div class="var-grid">
+      <div class="var-card">
+        <div class="vc-hdr">GBM — VaR / CVaR</div>
+        <table class="var-table" id="gbm-var-table">
+          <thead><tr><th>Confidence</th><th>VaR (%)</th><th>CVaR (%)</th><th>VaR (£)</th><th>CVaR (£)</th></tr></thead>
+          <tbody id="gbm-var-body"></tbody>
+        </table>
+      </div>
+      <div class="var-card">
+        <div class="vc-hdr">Merton Jump — VaR / CVaR</div>
+        <table class="var-table" id="merton-var-table">
+          <thead><tr><th>Confidence</th><th>VaR (%)</th><th>CVaR (%)</th><th>VaR (£)</th><th>CVaR (£)</th></tr></thead>
+          <tbody id="merton-var-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- AI -->
+    <div class="ai-section">
+      <div class="ai-hdr">
+        <div>
+          <div class="eyebrow" style="margin-bottom:2px">// AI Explanation</div>
+          <div style="font-size:14px;font-weight:800;letter-spacing:-.01em">Model Interpretation</div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-top:2px">Explains GBM, jump diffusion, the distribution results, option pricing and VaR — in plain English</div>
+        </div>
+        <button class="ai-btn" id="ai-btn" onclick="explainMC()">
+          <span id="ai-btn-text">✦ Explain the results</span>
+        </button>
+      </div>
+      <div class="ai-out" id="ai-out">
+        <span class="ai-placeholder">Run the simulation first, then click to get a full explanation of what the models are doing and what the results mean.</span>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+let R = null, activeModel = 'gbm';
+let pathChart = null, distChart = null, cmpChart = null;
+
+// ── Fetch real params ──────────────────────────────────────────────────────
+async function fetchParams() {
+  const ticker = document.getElementById('p-ticker').value.trim().toUpperCase();
+  if (!ticker) return;
+  const btn = document.getElementById('fetch-btn'), hint = document.getElementById('param-hint');
+  btn.disabled=true; btn.textContent='Fetching...';
+  try {
+    const j = await fetch(`/api/mc/params?ticker=${ticker}`).then(r=>r.json());
+    if (j.error) throw new Error(j.error);
+    document.getElementById('p-s0').value    = j.S0;
+    document.getElementById('p-mu').value    = j.mu_pct;
+    document.getElementById('p-sigma').value = j.sigma_pct;
+    hint.textContent = `✓ ${j.name} · μ=${j.mu_pct}%/yr · σ=${j.sigma_pct}%/yr · from ${j.n_obs} daily obs`;
+    hint.style.display='block';
+  } catch(e) {
+    hint.textContent = '✗ ' + e.message; hint.style.display='block'; hint.style.color='var(--red)';
+  }
+  btn.disabled=false; btn.textContent='Fetch →';
+}
+
+// ── Run simulation ─────────────────────────────────────────────────────────
+async function runSim() {
+  const btn=document.getElementById('run-btn'), status=document.getElementById('run-status');
+  const bar=document.getElementById('loading-bar');
+  btn.disabled=true; btn.textContent='⏳ Running...';
+  const n=document.getElementById('p-paths').value;
+  status.textContent=`Running ${parseInt(n).toLocaleString()} paths × 2 models — ~10-20 seconds...`;
+  bar.style.display='block';
+
+  const payload = {
+    ticker:             document.getElementById('p-ticker').value.trim().toUpperCase() || null,
+    S0:                 +document.getElementById('p-s0').value,
+    mu:                 +document.getElementById('p-mu').value,
+    sigma:              +document.getElementById('p-sigma').value,
+    T:                  +document.getElementById('p-T').value,
+    n_paths:            +n,
+    K:                  +document.getElementById('p-K').value || null,
+    r:                  +document.getElementById('p-r').value,
+    option_type:        document.getElementById('p-opt-type').value,
+    initial_portfolio:  +document.getElementById('p-portfolio').value,
+    lambda_j:           +document.getElementById('p-lambda').value,
+    mu_j:               +document.getElementById('p-muj').value,
+    sigma_j:            +document.getElementById('p-sigmaj').value,
+  };
+
+  try {
+    const res  = await fetch('/api/mc/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const json = await res.json();
+    if (json.error) throw new Error(json.error);
+    R = json;
+    renderResults();
+    status.textContent=`Done · ${json.params.n_paths.toLocaleString()} paths · ${json.ticker}`;
+    btn.disabled=false; btn.textContent='↺ Re-run';
+  } catch(e) {
+    status.textContent='Error: '+e.message; status.style.color='var(--red)';
+    btn.disabled=false; btn.textContent='▶ Run Simulations';
+  }
+  bar.style.display='none';
+}
+
+// ── Render all results ─────────────────────────────────────────────────────
+function renderResults() {
+  document.getElementById('results').style.display='block';
+  showModel('gbm', document.querySelector('.mtab'));
+}
+
+function showModel(model, btn) {
+  activeModel=model;
+  document.querySelectorAll('.mtab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const cmpCard=document.getElementById('compare-chart-card');
+  cmpCard.style.display = model==='compare'?'block':'none';
+  if (model!=='compare') renderModel(model==='gbm'?R.gbm_stats:R.merton_stats, model);
+  if (model==='compare') renderCompare();
+  renderOptions();
+  renderVaR();
+}
+
+function renderModel(stats, model) {
+  const label = model==='gbm'?'GBM':'Merton Jump';
+  const p = R.params;
+
+  // Stats strip
+  const pf = R.initial_portfolio;
+  document.getElementById('stats-strip').innerHTML = [
+    {l:'Mean Terminal', v:'$'+stats.mean.toFixed(2), s:label+' model'},
+    {l:'5th Percentile', v:'$'+stats.p5.toFixed(2), s:'Worst 5% scenario', cls:'red'},
+    {l:'95th Percentile', v:'$'+stats.p95.toFixed(2), s:'Best 5% scenario'},
+    {l:'Prob of Loss', v:stats.prob_loss+'%', s:'P(S_T < S_0)', cls: stats.prob_loss>30?'red':''},
+  ].map(c=>`<div class="sg-cell">
+    <div class="sg-lbl">${c.l}</div>
+    <div class="sg-val ${c.cls||''}">${c.v}</div>
+    <div class="sg-sub">${c.s}</div>
+  </div>`).join('');
+
+  // Paths chart
+  drawPathsChart(model);
+  drawDistChart(model, stats);
+}
+
+function drawPathsChart(model) {
+  const paths = model==='gbm' ? R.gbm_paths : R.merton_paths;
+  const ta    = R.time_axis;
+  const col   = model==='gbm' ? '#1a4a3a' : '#6c3483';
+  const label = model==='gbm' ? 'GBM' : 'Merton Jump';
+
+  if(pathChart){pathChart.destroy();pathChart=null;}
+  const ctx=document.getElementById('paths-chart');
+  document.getElementById('paths-sub').textContent=`${Math.min(paths.length,200)} of ${R.params.n_paths.toLocaleString()} paths · ${label} · T=${R.params.T}yr`;
+
+  const sample = paths.slice(0,200);
+  // Median path
+  const medPath = ta.map((_,i)=>{
+    const vals=sample.map(p=>p[i]).sort((a,b)=>a-b);
+    return vals[Math.floor(vals.length/2)];
+  });
+
+  pathChart = new Chart(ctx,{type:'line',
+    data:{labels:ta,datasets:[
+      ...sample.map(p=>({data:p,borderColor:col+'18',borderWidth:0.5,pointRadius:0,fill:false,tension:0})),
+      {label:'Median',data:medPath,borderColor:col,borderWidth:2.5,pointRadius:0,fill:false,tension:0.2},
+    ]},
+    options:{responsive:true,animation:false,
+      plugins:{legend:{display:false},tooltip:{enabled:false}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:6},title:{display:true,text:'Years',color:'#999',font:{family:'JetBrains Mono',size:10}}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},title:{display:true,text:'Price ($)',color:'#999',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+function drawDistChart(model, stats) {
+  const h   = model==='gbm' ? R.gbm_histogram : R.merton_histogram;
+  const col = model==='gbm' ? '#1a4a3a' : '#6c3483';
+  const label=model==='gbm'?'GBM':'Merton';
+
+  if(distChart){distChart.destroy();distChart=null;}
+  const ctx=document.getElementById('dist-chart');
+  document.getElementById('dist-sub').textContent=`Distribution of terminal prices · ${label} · skew=${stats.skewness.toFixed(2)} kurt=${stats.kurtosis.toFixed(2)}`;
+
+  distChart=new Chart(ctx,{type:'bar',
+    data:{labels:h.bins.map(v=>v.toFixed(1)),datasets:[{
+      data:h.counts,backgroundColor:col+'33',borderColor:col,borderWidth:1,borderRadius:1,
+    }]},
+    options:{responsive:true,plugins:{legend:{display:false},
+      tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,
+        titleFont:{family:'JetBrains Mono',size:10},bodyFont:{family:'JetBrains Mono',size:11},
+        callbacks:{title:i=>`Price: $${i[0].label}`,label:c=>`  Count: ${c.parsed.y.toLocaleString()}`}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:9},maxTicksLimit:8}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+}
+
+function renderCompare() {
+  if(cmpChart){cmpChart.destroy();cmpChart=null;}
+  const ctx=document.getElementById('compare-chart');
+  cmpChart=new Chart(ctx,{type:'bar',
+    data:{labels:R.gbm_histogram.bins.map(v=>v.toFixed(1)),datasets:[
+      {label:'GBM',data:R.gbm_histogram.counts,backgroundColor:'rgba(26,74,58,0.3)',borderColor:'#1a4a3a',borderWidth:1,borderRadius:1},
+      {label:'Merton Jump',data:R.merton_histogram.counts,backgroundColor:'rgba(108,52,131,0.3)',borderColor:'#6c3483',borderWidth:1,borderRadius:1},
+    ]},
+    options:{responsive:true,plugins:{
+      legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8}},
+      tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,
+        titleFont:{family:'JetBrains Mono',size:10},bodyFont:{family:'JetBrains Mono',size:11}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:9},maxTicksLimit:8}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}}}
+      }
+    }
+  });
+  // Stats strip for compare — show key diff
+  const gs=R.gbm_stats, ms=R.merton_stats;
+  document.getElementById('stats-strip').innerHTML=[
+    {l:'GBM Mean', v:'$'+gs.mean.toFixed(2), s:'GBM terminal'},
+    {l:'Merton Mean', v:'$'+ms.mean.toFixed(2), s:'Jump model terminal'},
+    {l:'GBM 5th pct', v:'$'+gs.p5.toFixed(2), s:'Worst 5% GBM', cls:''},
+    {l:'Merton 5th pct', v:'$'+ms.p5.toFixed(2), s:'Worst 5% with jumps', cls:'red'},
+  ].map(c=>`<div class="sg-cell"><div class="sg-lbl">${c.l}</div><div class="sg-val ${c.cls||''}">${c.v}</div><div class="sg-sub">${c.s}</div></div>`).join('');
+}
+
+function renderOptions() {
+  const o=R.options;
+  const fmt4=v=>v!==null?'$'+v.toFixed(4):'—';
+  const diff=(mc,bs)=>{ const d=+(mc-bs).toFixed(4); return `<span style="color:${Math.abs(d)<0.05?'var(--green)':'var(--red)'}">${d>=0?'+':''}${d}</span>`; };
+  document.getElementById('opt-tbody').innerHTML=`
+    <tr><td><strong>Black-Scholes</strong></td><td class="hi">${fmt4(o.bs_call)}</td><td>${fmt4(o.bs_put)}</td><td style="color:var(--faint)">Closed form</td><td>—</td></tr>
+    <tr><td>GBM Monte Carlo</td><td>${fmt4(o.gbm_call_mc)}</td><td>${fmt4(o.gbm_put_mc)}</td><td style="color:var(--faint)">±${o.gbm_call_se.toFixed(4)}</td><td>${diff(o.gbm_call_mc,o.bs_call)}</td></tr>
+    <tr><td>Merton Jump MC</td><td>${fmt4(o.merton_call_mc)}</td><td>${fmt4(o.merton_put_mc)}</td><td style="color:var(--faint)">±${o.merton_call_se.toFixed(4)}</td><td>${diff(o.merton_call_mc,o.bs_call)}</td></tr>`;
+}
+
+function renderVaR() {
+  const renderTable=(varData, tbodyId)=>{
+    document.getElementById(tbodyId).innerHTML=['0.95','0.99'].map(c=>`
+      <tr>
+        <td>${(+c*100).toFixed(0)}%</td>
+        <td class="bad">${varData[c].var.toFixed(1)}%</td>
+        <td class="worse">${varData[c].cvar.toFixed(1)}%</td>
+        <td class="bad">£${Math.abs(varData[c].var_abs).toLocaleString()}</td>
+        <td class="worse">£${Math.abs(varData[c].cvar_abs).toLocaleString()}</td>
+      </tr>`).join('');
+  };
+  renderTable(R.var.gbm,    'gbm-var-body');
+  renderTable(R.var.merton, 'merton-var-body');
+}
+
+// ── AI explanation ─────────────────────────────────────────────────────────
+function explainMC() {
+  if (!R) return;
+  const btn=document.getElementById('ai-btn'), out=document.getElementById('ai-out');
+  btn.disabled=true; document.getElementById('ai-btn-text').textContent='Writing...';
+  out.innerHTML='<span class="ai-cursor"></span>';
+  let text='';
+  fetch('/api/mc/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({result:R})})
+  .then(res=>{
+    const reader=res.body.getReader(), dec=new TextDecoder();
+    function pump(){reader.read().then(({done,value})=>{
+      if(done) return;
+      dec.decode(value).split('\n').forEach(line=>{
+        if(!line.startsWith('data: ')) return;
+        const chunk=line.slice(6);
+        if(chunk==='[DONE]'){
+          btn.disabled=false; document.getElementById('ai-btn-text').textContent='↺ Regenerate';
+          const cur=out.querySelector('.ai-cursor'); if(cur) cur.remove(); return;
+        }
+        if(chunk.startsWith('[ERROR]')){out.innerHTML=`<span style="color:var(--red)">${chunk.replace('[ERROR] ','')}</span>`;btn.disabled=false;document.getElementById('ai-btn-text').textContent='✦ Try again';return;}
+        text+=chunk.replace(/\|\|/g,'\n');
+        out.innerHTML=text.split('\n\n').filter(p=>p.trim()).map(p=>`<p style="margin-bottom:14px">${p.replace(/\n/g,'<br>')}</p>`).join('')+'<span class="ai-cursor"></span>';
+      });
+      pump();
+    });}
+    pump();
+  }).catch(e=>{out.innerHTML=`<span style="color:var(--red)">Error: ${e.message}</span>`;btn.disabled=false;document.getElementById('ai-btn-text').textContent='✦ Try again';});
+}
+
+// Auto-fetch SPY on load
+document.getElementById('p-ticker').value='SPY';
+fetchParams();
+</script>
+</body>
+</html>

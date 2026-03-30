@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Time Series Models — CostelloeLabs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --green:#1a4a3a; --green-bg:#e8f0ed; --gold:#b8960c; --gold-bg:#fdf6e3;
+      --red:#c0392b; --red-bg:#fdf0ee; --blue:#1a3a6b; --blue-bg:#eef2f8;
+      --purple:#6c3483; --teal:#0097a7;
+      --text:#111; --muted:#555; --faint:#999; --border:#e0e0e0;
+      --bg:#fff; --off:#f7f7f5; --radius:6px;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); }
+
+    nav { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; padding:0 40px; height:64px; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:100; background:var(--bg); }
+    .nav-logo { font-weight:800; font-size:18px; color:var(--green); text-decoration:none; letter-spacing:-.01em; justify-self:start; }
+    .nav-logo span { color:var(--gold); }
+    .nav-centre { display:flex; gap:2px; justify-content:center; flex-wrap:wrap; }
+    .nav-link { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500; color:var(--muted); text-decoration:none; padding:5px 9px; border-radius:var(--radius); border:1px solid transparent; transition:all .15s; white-space:nowrap; }
+    .nav-link:hover { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; }
+    .nav-link.active { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; font-weight:600; }
+    .nav-right { display:flex; justify-content:flex-end; }
+    .nav-home { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); text-decoration:none; }
+    .nav-home:hover { color:var(--green); }
+
+    .page { max-width:1200px; margin:0 auto; padding:36px 48px 80px; }
+    .eyebrow { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); margin-bottom:6px; }
+    .page-title { font-size:clamp(22px,3vw,36px); font-weight:900; letter-spacing:-.03em; margin-bottom:8px; }
+    .page-sub { font-size:13px; color:var(--muted); line-height:1.6; max-width:620px; margin-bottom:28px; }
+
+    /* ── Pair selector ── */
+    .pair-tabs { display:flex; gap:0; border:1.5px solid var(--border); border-radius:var(--radius); overflow:hidden; width:fit-content; margin-bottom:24px; }
+    .ptab { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; background:var(--bg); border:none; border-right:1px solid var(--border); color:var(--muted); padding:9px 18px; cursor:pointer; transition:all .15s; }
+    .ptab:last-child { border-right:none; }
+    .ptab:hover { color:var(--green); background:var(--green-bg); }
+    .ptab.active { background:var(--green); color:#fff; }
+
+    /* ── Run bar ── */
+    .run-row { display:flex; gap:10px; align-items:center; margin-bottom:16px; }
+    .run-btn { font-family:'Inter',sans-serif; font-size:13px; font-weight:700; background:var(--green); color:#fff; border:none; padding:10px 22px; border-radius:var(--radius); cursor:pointer; transition:all .15s; }
+    .run-btn:hover { background:#0f2d24; }
+    .run-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+    .run-status { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--faint); }
+    .loading-bar { height:3px; background:var(--border); border-radius:2px; overflow:hidden; margin-bottom:28px; display:none; }
+    .loading-fill { height:100%; background:var(--green); animation:load 1.8s ease-in-out infinite; }
+    @keyframes load { 0%{width:0;margin-left:0} 50%{width:60%;margin-left:20%} 100%{width:0;margin-left:100%} }
+
+    /* ── Section headers ── */
+    .model-section { margin-bottom:40px; }
+    .model-hdr { display:flex; align-items:flex-start; gap:16px; margin-bottom:16px; padding-bottom:16px; border-bottom:2px solid var(--border); }
+    .model-num { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:700; color:var(--bg); background:var(--green); padding:4px 10px; border-radius:3px; white-space:nowrap; margin-top:3px; }
+    .model-num.blue { background:var(--blue); }
+    .model-num.gold { background:var(--gold); }
+    .model-num.purple { background:var(--purple); }
+    .model-num.teal { background:var(--teal); }
+    .model-title { font-size:18px; font-weight:900; letter-spacing:-.02em; margin-bottom:3px; }
+    .model-subtitle { font-size:13px; color:var(--muted); line-height:1.5; }
+
+    /* ── Explainer boxes (hardcoded) ── */
+    .explain-box { background:var(--blue-bg); border:1px solid #b0c4de; border-left:4px solid var(--blue); border-radius:var(--radius); padding:16px 20px; margin-bottom:16px; }
+    .explain-box.gold { background:var(--gold-bg); border-color:#e8d08a; border-left-color:var(--gold); }
+    .explain-box.green { background:var(--green-bg); border-color:#c0d8cf; border-left-color:var(--green); }
+    .explain-box.purple { background:#f5f0fa; border-color:#c8a8e0; border-left-color:var(--purple); }
+    .explain-box.red { background:var(--red-bg); border-color:#f0c8c4; border-left-color:var(--red); }
+    .eb-label { font-family:'JetBrains Mono',monospace; font-size:9px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:var(--blue); margin-bottom:6px; }
+    .explain-box.gold .eb-label { color:var(--gold); }
+    .explain-box.green .eb-label { color:var(--green); }
+    .explain-box.purple .eb-label { color:var(--purple); }
+    .explain-box.red .eb-label { color:var(--red); }
+    .eb-title { font-size:13px; font-weight:800; margin-bottom:6px; }
+    .eb-text { font-size:13px; color:var(--muted); line-height:1.7; }
+    .eb-formula { font-family:'JetBrains Mono',monospace; font-size:12px; background:rgba(0,0,0,.04); border-radius:3px; padding:8px 12px; margin:8px 0; color:var(--text); }
+
+    /* ── Stats chips ── */
+    .stats-row { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+    .stat-chip { background:var(--off); border:1px solid var(--border); border-radius:var(--radius); padding:8px 14px; }
+    .sc-label { font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); margin-bottom:3px; }
+    .sc-val { font-family:'JetBrains Mono',monospace; font-size:15px; font-weight:700; color:var(--green); }
+    .sc-val.red { color:var(--red); }
+    .sc-val.gold { color:var(--gold); }
+    .sc-val.blue { color:var(--blue); }
+
+    /* ── Chart card ── */
+    .chart-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:20px; margin-bottom:16px; }
+    .chart-ttl { font-size:13px; font-weight:800; letter-spacing:-.01em; margin-bottom:2px; }
+    .chart-guide { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-bottom:14px; line-height:1.6; }
+    .charts-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+
+    /* ── AI button ── */
+    .ai-strip { display:flex; align-items:center; gap:10px; background:var(--off); border:1px solid var(--border); border-radius:var(--radius); padding:10px 14px; margin-bottom:16px; }
+    .ai-strip-label { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); flex:1; }
+    .ai-mini-btn { font-family:'JetBrains Mono',monospace; font-size:11px; background:var(--green); color:#fff; border:none; padding:6px 14px; border-radius:999px; cursor:pointer; transition:all .15s; white-space:nowrap; }
+    .ai-mini-btn:hover { background:#0f2d24; }
+    .ai-mini-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+    .ai-output { font-size:13px; line-height:1.8; color:var(--text); padding:14px 0 4px; display:none; }
+    .ai-cursor { display:inline-block; width:2px; height:1em; background:var(--green); margin-left:2px; animation:blink .7s ease-in-out infinite; vertical-align:text-bottom; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+
+    /* ── Signal table ── */
+    .signal-table { width:100%; border-collapse:collapse; font-family:'JetBrains Mono',monospace; font-size:11px; }
+    .signal-table th { font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); padding:6px 10px; text-align:left; border-bottom:1px solid var(--border); }
+    .signal-table td { padding:6px 10px; border-bottom:1px solid var(--border); }
+    .signal-table tr:last-child td { border-bottom:none; }
+    .sig-long  { color:var(--green); font-weight:700; }
+    .sig-short { color:var(--red); font-weight:700; }
+    .sig-exit  { color:var(--muted); }
+
+    /* ── Cointegration result ── */
+    .coint-result { display:inline-flex; align-items:center; gap:8px; padding:8px 16px; border-radius:999px; font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:600; margin-bottom:16px; }
+    .coint-result.yes { background:var(--green-bg); color:var(--green); border:1.5px solid #c0d8cf; }
+    .coint-result.no  { background:var(--red-bg); color:var(--red); border:1.5px solid #f0c8c4; }
+
+    @media(max-width:960px){
+      nav { padding:0 16px; } .nav-centre { display:none; }
+      .page { padding:20px 16px 60px; }
+      .charts-grid { grid-template-columns:1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">Costelloe<span>Labs</span></a>
+  <div class="nav-rows">
+    <div class="nav-row">
+      <span class="nav-row-label">Apps</span>
+      <a class="nav-link" href="/dashboard">RTR</a>
+    <a class="nav-link" href="/yield-curve">Yield Curve</a>
+    <a class="nav-link" href="/vol-surface">Vol Surface</a>
+    <a class="nav-link" href="/factor-analyzer">Factor</a>
+    <a class="nav-link" href="/correlations">Correlations</a>
+    <a class="nav-link" href="/momentum">Momentum</a>
+    <a class="nav-link" href="/monte-carlo">Monte Carlo</a>
+    <a class="nav-link" href="/vol-targeting">Vol Target</a>
+    </div>
+    <div class="nav-row">
+      <span class="nav-row-label">ML</span>
+      <a class="nav-link ml active" href="/time-series">Time Series</a>
+    <a class="nav-link ml" href="/bayesian-ml">Bayesian</a>
+    <a class="nav-link ml" href="/random-forest">Random Forest</a>
+    <a class="nav-link ml" href="/boosting">Boosting</a>
+    <a class="nav-link ml" href="/unsupervised">Unsupervised</a>
+    <a class="nav-link ml" href="/autoencoders">Autoencoders</a>
+    <a class="nav-link ml" href="/gans">GANs</a>
+    </div>
+  </div>
+  <div class="nav-right"><a class="nav-home" href="/">← All Apps</a></div>
+</nav>
+
+<div class="page">
+
+  <div class="eyebrow">// ML-01 — Time Series</div>
+  <h1 class="page-title">Time Series Models for Volatility Forecasting &amp; Statistical Arbitrage</h1>
+  <p class="page-sub">Five models built from scratch — GARCH, HAR-RV, ARIMA for volatility forecasting, then Engle-Granger cointegration, Kalman filter and z-score mean reversion for pairs trading. Every chart is explained in plain English. Click "Ask Claude" for a deeper AI-powered interpretation of the live results.</p>
+
+  <!-- Pair selector -->
+  <div style="margin-bottom:8px;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)">// Select a pair for the arbitrage section</div>
+  <div class="pair-tabs">
+    <button class="ptab active" data-pair="gld_slv" onclick="setPair('gld_slv',this)">GLD / SLV — Gold vs Silver</button>
+    <button class="ptab" data-pair="xle_xom" onclick="setPair('xle_xom',this)">XLE / XOM — Energy ETF vs Exxon</button>
+    <button class="ptab" data-pair="spy_qqq" onclick="setPair('spy_qqq',this)">SPY / QQQ — S&P vs Nasdaq</button>
+  </div>
+
+  <div class="run-row">
+    <button class="run-btn" id="run-btn" onclick="runModels()">▶ Run All Models</button>
+    <div class="run-status" id="run-status">Fetches ~5 years of daily data — ~20 seconds</div>
+  </div>
+  <div class="loading-bar" id="loading-bar"><div class="loading-fill"></div></div>
+
+  <div id="results" style="display:none">
+
+  <!-- ═══════════════════════════ -->
+  <!-- MODEL 1: GARCH              -->
+  <!-- ═══════════════════════════ -->
+  <div class="model-section">
+    <div class="model-hdr">
+      <span class="model-num">Model 1</span>
+      <div>
+        <div class="model-title">GARCH(1,1) — Volatility Forecasting</div>
+        <div class="model-subtitle">Generalised Autoregressive Conditional Heteroskedasticity · fitted on SPY daily returns</div>
+      </div>
+    </div>
+
+    <div class="explain-box">
+      <div class="eb-label">// What is GARCH?</div>
+      <div class="eb-title">Volatility clusters — calm periods and stormy periods group together</div>
+      <p class="eb-text">GARCH captures a key empirical fact about financial markets: <strong>volatility is not constant</strong>. After a big down day, you're more likely to get another volatile day. After a quiet week, markets tend to stay quiet. This "clustering" is the core insight.</p>
+      <div class="eb-formula">σ²_t = ω + α · ε²_{t-1} + β · σ²_{t-1}</div>
+      <p class="eb-text">Think of it this way: <strong>α</strong> is how much yesterday's shock matters (news impact), <strong>β</strong> is how much yesterday's volatility matters (persistence), and <strong>ω</strong> is the baseline level. High α+β means shocks fade slowly — volatility is persistent.</p>
+    </div>
+
+    <div class="stats-row" id="garch-stats"></div>
+
+    <div class="chart-card">
+      <div class="chart-ttl">Realised Volatility vs GARCH Forecast</div>
+      <div class="chart-guide">
+        <strong>Green line</strong> = GARCH conditional volatility (what the model thinks vol is each day) ·
+        <strong>Gold dashed</strong> = actual realised volatility (rolling 21-day std of returns) ·
+        <strong>When they diverge</strong>: GARCH is slower to react to sudden shocks but mean-reverts faster.
+        The right side shows the 21-day forward forecast with a confidence band.
+      </div>
+      <canvas id="garch-chart" style="height:280px"></canvas>
+    </div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude to interpret the GARCH parameters and forecast</div>
+      <button class="ai-mini-btn" id="ai-garch-btn" onclick="askClaude('garch')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-garch-out"></div>
+  </div>
+
+  <!-- ═══════════════════════════ -->
+  <!-- MODEL 2: HAR-RV             -->
+  <!-- ═══════════════════════════ -->
+  <div class="model-section">
+    <div class="model-hdr">
+      <span class="model-num blue">Model 2</span>
+      <div>
+        <div class="model-title">HAR-RV — Heterogeneous Autoregressive Realised Volatility</div>
+        <div class="model-subtitle">Three-horizon model: daily, weekly, monthly realised vol · OLS regression</div>
+      </div>
+    </div>
+
+    <div class="explain-box gold">
+      <div class="eb-label">// What is HAR-RV?</div>
+      <div class="eb-title">Different traders think about different time horizons — HAR captures all three</div>
+      <p class="eb-text">HAR-RV was proposed by Corsi (2009). The insight: a day trader cares about yesterday's vol, a fund manager cares about last week's vol, and a pension fund cares about last month's vol. <strong>Volatility is shaped by all three simultaneously.</strong></p>
+      <div class="eb-formula">RV_t = c + β_d · RV_{t-1} + β_w · RV̄_{t-5} + β_m · RV̄_{t-22} + ε</div>
+      <p class="eb-text">Unlike GARCH which models conditional variance, HAR directly regresses <strong>realised volatility</strong> (computed from intraday data or daily returns) on its own past values at different horizons. It's simpler, interpretable, and often more accurate in practice.</p>
+    </div>
+
+    <div class="stats-row" id="har-stats"></div>
+
+    <div class="chart-card">
+      <div class="chart-ttl">HAR-RV Fitted vs Actual Realised Volatility</div>
+      <div class="chart-guide">
+        <strong>Blue line</strong> = HAR-RV fitted values (what the three-horizon model predicts) ·
+        <strong>Grey line</strong> = actual realised vol ·
+        The closer these lines track, the higher the R². The model should capture slow-moving vol regimes but may miss sudden spikes.
+        <strong>Right side</strong>: 21-day forward forecast.
+      </div>
+      <canvas id="har-chart" style="height:280px"></canvas>
+    </div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude to explain which horizon dominates and what the forecast implies</div>
+      <button class="ai-mini-btn" id="ai-har-btn" onclick="askClaude('har_rv')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-har-out"></div>
+  </div>
+
+  <!-- ═══════════════════════════ -->
+  <!-- MODEL 3: ARIMA              -->
+  <!-- ═══════════════════════════ -->
+  <div class="model-section">
+    <div class="model-hdr">
+      <span class="model-num gold">Model 3</span>
+      <div>
+        <div class="model-title">ARIMA(1,1,1) — Returns Modelling</div>
+        <div class="model-subtitle">Autoregressive Integrated Moving Average · fitted on log price returns</div>
+      </div>
+    </div>
+
+    <div class="explain-box green">
+      <div class="eb-label">// What is ARIMA?</div>
+      <div class="eb-title">ARIMA separates trend (I), momentum (AR) and noise correction (MA)</div>
+      <p class="eb-text">ARIMA(p,d,q) has three parts. <strong>d=1</strong> (Integration): we difference the prices once to make them stationary — converting prices to returns. <strong>p=1</strong> (AR): yesterday's return predicts today's return. <strong>q=1</strong> (MA): yesterday's forecast error corrects today's estimate.</p>
+      <div class="eb-formula">Δlog(P_t) = c + φ · Δlog(P_{t-1}) + θ · ε_{t-1} + ε_t</div>
+      <p class="eb-text">For most financial returns, ARIMA has very low predictive power (markets are nearly efficient). Its value lies in <strong>diagnosing structure in residuals</strong> and as a baseline model to beat. A high |φ| suggests momentum; a high |θ| suggests mean-reversion in the short run.</p>
+    </div>
+
+    <div class="stats-row" id="arima-stats"></div>
+
+    <div class="explain-box">
+      <div class="eb-label">// How to read these results</div>
+      <div class="eb-title">What φ and θ tell you about market microstructure</div>
+      <p class="eb-text">If <strong>φ > 0</strong>: momentum — yesterday's positive return predicts a positive return today. If <strong>φ &lt; 0</strong>: mean reversion. The <strong>ADF statistic</strong> tests whether the differenced series is stationary (should be strongly negative). A low R² is normal and expected — it confirms markets are approximately efficient.</p>
+    </div>
+  </div>
+
+  <!-- DIVIDER -->
+  <div style="border-top:3px solid var(--border);margin:40px 0;position:relative">
+    <div style="position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:var(--bg);padding:0 16px;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)">Statistical Arbitrage Section</div>
+  </div>
+
+  <!-- ═══════════════════════════ -->
+  <!-- MODEL 4: COINTEGRATION      -->
+  <!-- ═══════════════════════════ -->
+  <div class="model-section">
+    <div class="model-hdr">
+      <span class="model-num purple">Model 4</span>
+      <div>
+        <div class="model-title" id="coint-title">Engle-Granger Cointegration Test</div>
+        <div class="model-subtitle">Two-step test: OLS regression → ADF test on residuals · identifies mean-reverting spreads</div>
+      </div>
+    </div>
+
+    <div class="explain-box purple">
+      <div class="eb-label">// What is Cointegration?</div>
+      <div class="eb-title">Two stocks can trend together even if each is individually unpredictable</div>
+      <p class="eb-text">Correlation measures whether two assets move in the same direction. Cointegration is stronger: it says <strong>the gap between them is stationary</strong> — it will always mean-revert. Two stocks can drift apart but there's an economic force pulling them back together (same underlying commodity, same index weight, etc.).</p>
+      <div class="eb-formula">log(A_t) = α + β · log(B_t) + ε_t  →  test if ε_t is stationary (ADF)</div>
+      <p class="eb-text">The <strong>hedge ratio β</strong> tells you how many shares of B to hold for each share of A to make the spread stationary. The <strong>half-life</strong> tells you how many days it takes for the spread to revert halfway — this determines how long you expect to hold the trade.</p>
+    </div>
+
+    <div id="coint-result-badge" style="margin-bottom:16px"></div>
+    <div class="stats-row" id="coint-stats"></div>
+
+    <div class="chart-card">
+      <div class="chart-ttl" id="spread-chart-title">Cointegration Residuals (Spread)</div>
+      <div class="chart-guide">
+        This is the spread ε_t = log(A) - α - β·log(B). <strong>If cointegrated, this should look like a flat, mean-reverting series</strong> — oscillating around zero without drifting. If it trends away and never comes back, the pair is not cointegrated. The dashed lines show ±1 standard deviation.
+      </div>
+      <canvas id="spread-chart" style="height:240px"></canvas>
+    </div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude whether this pair is worth trading and what the half-life implies</div>
+      <button class="ai-mini-btn" id="ai-coint-btn" onclick="askClaude('coint')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-coint-out"></div>
+  </div>
+
+  <!-- ═══════════════════════════ -->
+  <!-- MODEL 5: KALMAN + Z-SCORE  -->
+  <!-- ═══════════════════════════ -->
+  <div class="model-section">
+    <div class="model-hdr">
+      <span class="model-num" style="background:var(--teal)">Model 5</span>
+      <div>
+        <div class="model-title">Kalman Filter + Z-Score Mean Reversion Strategy</div>
+        <div class="model-subtitle">Dynamic hedge ratio → rolling z-score → entry/exit signals → equity curve</div>
+      </div>
+    </div>
+
+    <div class="explain-box red">
+      <div class="eb-label">// Why Kalman filter instead of fixed hedge ratio?</div>
+      <div class="eb-title">The relationship between two assets changes over time — Kalman tracks it</div>
+      <p class="eb-text">In the cointegration step, we estimated a fixed β. But in reality, the hedge ratio drifts — ExxonMobil's weight in XLE changes, gold/silver ratio shifts with industrial demand. The <strong>Kalman filter</strong> treats β as a hidden state that evolves over time and updates it every day using new observations.</p>
+      <div class="eb-formula">β_t | β_{t-1} ~ N(β_{t-1}, Q)   (state evolution)<br/>log(A_t) = α_t + β_t · log(B_t) + v_t   (observation)</div>
+      <p class="eb-text">The z-score strategy then asks: <strong>how many standard deviations is today's spread from its recent mean?</strong> If z > +2, the spread is unusually wide — sell it. If z &lt; -2, it's unusually narrow — buy it. Exit when z returns near zero.</p>
+    </div>
+
+    <div class="explain-box">
+      <div class="eb-label">// How to read the charts below</div>
+      <div class="eb-title">Three charts tell the complete story of the strategy</div>
+      <p class="eb-text"><strong>Chart 1 — Kalman β over time</strong>: shows how the hedge ratio drifts. A stable β validates the cointegration assumption. A rapidly changing β suggests the pair relationship is breaking down.</p>
+      <p class="eb-text" style="margin-top:8px"><strong>Chart 2 — Z-score with signals</strong>: the normalised spread. Green triangles = long spread entry, red triangles = short spread entry, grey circles = exits. The ±2 dashed lines are the entry thresholds.</p>
+      <p class="eb-text" style="margin-top:8px"><strong>Chart 3 — Equity curve</strong>: cumulative P&L of the strategy indexed to 1. Each trade earns the change in spread from entry to exit. No transaction costs modelled — real-world returns would be lower.</p>
+    </div>
+
+    <div class="stats-row" id="zscore-stats"></div>
+
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-ttl">Kalman Filter — Dynamic Hedge Ratio β</div>
+        <div class="chart-guide">
+          How many units of asset B to hold per unit of A to make the spread stationary.
+          <strong>Upward drift</strong> = A becoming more expensive relative to B.
+          <strong>Sudden jumps</strong> = structural breaks in the relationship.
+        </div>
+        <canvas id="kalman-chart" style="height:220px"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-ttl">Z-Score with Entry / Exit Signals</div>
+        <div class="chart-guide">
+          <strong>▲ green</strong> = long spread entry (z &lt; -2) ·
+          <strong>▼ red</strong> = short spread entry (z &gt; +2) ·
+          <strong>● grey</strong> = exit (|z| &lt; 0.5) ·
+          Dashed lines at ±2 are the entry thresholds. ±0.5 is the exit band.
+        </div>
+        <canvas id="zscore-chart" style="height:220px"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-ttl">Strategy Equity Curve</div>
+      <div class="chart-guide">
+        Cumulative P&L indexed to 1.0. Each unit of gain = 1% return on the notional spread.
+        <strong>Flat periods</strong> = no position open (spread within entry bands).
+        <strong>Sharp moves</strong> = large spread moves while in position.
+        Does NOT account for transaction costs, slippage or bid-ask spread.
+      </div>
+      <canvas id="equity-chart" style="height:220px"></canvas>
+    </div>
+
+    <!-- Recent signals table -->
+    <div class="chart-card" style="margin-bottom:16px">
+      <div class="chart-ttl" style="margin-bottom:10px">Recent Trading Signals</div>
+      <table class="signal-table" id="signal-table">
+        <thead><tr><th>Date</th><th>Signal</th><th>Z-Score</th><th>Meaning</th></tr></thead>
+        <tbody id="signal-body"></tbody>
+      </table>
+    </div>
+
+    <div class="ai-strip">
+      <div class="ai-strip-label">✦ Ask Claude to interpret the strategy performance and key risks</div>
+      <button class="ai-mini-btn" id="ai-zscore-btn" onclick="askClaude('zscore')">Ask Claude →</button>
+    </div>
+    <div class="ai-output" id="ai-zscore-out"></div>
+  </div>
+
+  </div><!-- /results -->
+</div><!-- /page -->
+
+<script>
+let R = null, activePair = 'gld_slv';
+let charts = {};
+
+// ── Pair selector ──────────────────────────────────────────────────────────
+function setPair(id, btn) {
+  activePair = id;
+  document.querySelectorAll('.ptab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// ── Run models ─────────────────────────────────────────────────────────────
+async function runModels() {
+  const btn = document.getElementById('run-btn'), status = document.getElementById('run-status');
+  const bar = document.getElementById('loading-bar');
+  btn.disabled = true; btn.textContent = '⏳ Running...';
+  status.textContent = 'Fetching 5 years of data, fitting 5 models — ~20 seconds...';
+  bar.style.display = 'block';
+
+  try {
+    const res  = await fetch('/api/ts/run', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ pair_id: activePair }) });
+    const json = await res.json();
+    if (json.error) throw new Error(json.error);
+    R = json;
+    renderAll();
+    status.textContent = `Done · ${R.pair.label} · ${R.run_date}`;
+    btn.disabled = false; btn.textContent = '↺ Re-run';
+  } catch(e) {
+    status.textContent = 'Error: ' + e.message; status.style.color = 'var(--red)';
+    btn.disabled = false; btn.textContent = '▶ Run All Models';
+  }
+  bar.style.display = 'none';
+}
+
+// ── Render all sections ────────────────────────────────────────────────────
+function renderAll() {
+  document.getElementById('results').style.display = 'block';
+  renderGARCH();
+  renderHAR();
+  renderARIMA();
+  renderCoint();
+  renderZscore();
+}
+
+// ── GARCH ──────────────────────────────────────────────────────────────────
+function renderGARCH() {
+  const g = R.garch;
+  document.getElementById('garch-stats').innerHTML = [
+    { l:'α (news impact)',    v: g.alpha,           cls: g.alpha > 0.15 ? 'gold' : '' },
+    { l:'β (persistence)',    v: g.beta,            cls: g.beta > 0.9 ? 'red' : '' },
+    { l:'α + β',              v: g.persistence,     cls: g.persistence > 0.97 ? 'red' : '' },
+    { l:'Long-run Vol',       v: g.long_run_vol+'%', cls: '' },
+    { l:'Current Vol',        v: g.current_vol+'%', cls: '' },
+    { l:'21-day Forecast',    v: g.forecast_21d+'%', cls: 'blue' },
+  ].map(s => `<div class="stat-chip"><div class="sc-label">${s.l}</div><div class="sc-val ${s.cls}">${s.v}</div></div>`).join('');
+
+  destroyChart('garch');
+  const labels = [...g.dates, ...Array.from({length:21},(_,i)=>`+${i+1}d`)];
+  const fitted  = [...g.fitted_vol, ...Array(21).fill(null)];
+  const realised= [...g.realised_vol, ...Array(21).fill(null)];
+  const fcast   = [...Array(g.dates.length).fill(null), ...g.forecast_series];
+  const fcastBandHi = [...Array(g.dates.length).fill(null), ...g.forecast_series.map(v => v * 1.2)];
+  const fcastBandLo = [...Array(g.dates.length).fill(null), ...g.forecast_series.map(v => v * 0.8)];
+
+  charts['garch'] = new Chart(document.getElementById('garch-chart'), {
+    type:'line',
+    data:{ labels, datasets:[
+      { label:'GARCH Vol', data:fitted, borderColor:'#1a4a3a', borderWidth:2, pointRadius:0, fill:false, tension:0.2 },
+      { label:'Realised Vol', data:realised, borderColor:'#b8960c', borderWidth:1.5, borderDash:[4,3], pointRadius:0, fill:false, tension:0.2 },
+      { label:'Forecast', data:fcast, borderColor:'#1a3a6b', borderWidth:2.5, pointRadius:0, fill:false, tension:0.3 },
+      { label:'Upper band', data:fcastBandHi, borderColor:'rgba(26,58,107,0.2)', borderWidth:1, pointRadius:0, fill:'+1', backgroundColor:'rgba(26,58,107,0.08)', tension:0.3 },
+      { label:'Lower band', data:fcastBandLo, borderColor:'rgba(26,58,107,0.2)', borderWidth:1, pointRadius:0, fill:false, tension:0.3 },
+    ]},
+    options: chartOpts('Volatility (% ann.)', 'v=>v.toFixed(1)+"%"')
+  });
+}
+
+// ── HAR-RV ─────────────────────────────────────────────────────────────────
+function renderHAR() {
+  const h = R.har_rv;
+  document.getElementById('har-stats').innerHTML = [
+    { l:'β_d (daily)',   v: h.beta_d },
+    { l:'β_w (weekly)',  v: h.beta_w },
+    { l:'β_m (monthly)', v: h.beta_m },
+    { l:'R²',            v: h.r_squared, cls: h.r_squared > 0.5 ? '' : 'gold' },
+    { l:'Current RV',    v: h.current_rv+'%' },
+    { l:'21d Forecast',  v: h.forecast_21d+'%', cls:'blue' },
+  ].map(s => `<div class="stat-chip"><div class="sc-label">${s.l}</div><div class="sc-val ${s.cls||''}">${s.v}</div></div>`).join('');
+
+  destroyChart('har');
+  const labels = [...h.dates, ...Array.from({length:21},(_,i)=>`+${i+1}d`)];
+  const actual  = [...h.actual.map(v=>v*100), ...Array(21).fill(null)];
+  const fitted  = [...h.fitted.map(v=>v*100), ...Array(21).fill(null)];
+  const fcast   = [...Array(h.dates.length).fill(null), ...h.forecast_series];
+
+  charts['har'] = new Chart(document.getElementById('har-chart'), {
+    type:'line',
+    data:{ labels, datasets:[
+      { label:'Actual RV',  data:actual,  borderColor:'#999',     borderWidth:1.5, pointRadius:0, fill:false, tension:0.2 },
+      { label:'HAR Fitted', data:fitted,  borderColor:'#1a3a6b',  borderWidth:2,   pointRadius:0, fill:false, tension:0.2 },
+      { label:'Forecast',   data:fcast,   borderColor:'#b8960c',  borderWidth:2.5, pointRadius:0, fill:false, tension:0.3 },
+    ]},
+    options: chartOpts('Realised Vol (%)', 'v=>v.toFixed(1)+"%"')
+  });
+}
+
+// ── ARIMA ──────────────────────────────────────────────────────────────────
+function renderARIMA() {
+  const a = R.arima;
+  document.getElementById('arima-stats').innerHTML = [
+    { l:'φ (AR coeff)',  v: a.phi,       cls: Math.abs(a.phi) > 0.05 ? 'gold' : '' },
+    { l:'θ (MA coeff)',  v: a.theta,     cls: '' },
+    { l:'c (drift)',     v: a.c.toExponential(2), cls:'' },
+    { l:'R²',            v: a.r_squared, cls:'' },
+    { l:'AIC',           v: a.aic,       cls:'' },
+    { l:'ADF stat',      v: a.adf_stat,  cls: a.adf_stat < -3 ? '' : 'red' },
+  ].map(s => `<div class="stat-chip"><div class="sc-label">${s.l}</div><div class="sc-val ${s.cls||''}">${s.v}</div></div>`).join('');
+}
+
+// ── Cointegration ──────────────────────────────────────────────────────────
+function renderCoint() {
+  const c = R.coint, pair = R.pair;
+  document.getElementById('coint-title').textContent = `Engle-Granger Cointegration — ${pair.label}`;
+  document.getElementById('spread-chart-title').textContent = `Cointegration Residuals (Spread) — ${pair.label}`;
+
+  const isCointed = c.coint_level !== null;
+  document.getElementById('coint-result-badge').innerHTML = `
+    <div class="coint-result ${isCointed?'yes':'no'}">
+      ${isCointed ? '✓' : '✗'} ${c.coint_result}
+    </div>
+    <p style="font-size:13px;color:var(--muted);margin-top:8px">${pair.rationale}</p>`;
+
+  document.getElementById('coint-stats').innerHTML = [
+    { l:'Hedge Ratio β',  v: c.beta },
+    { l:'Intercept α',    v: c.alpha },
+    { l:'ADF t-stat',     v: c.adf_t, cls: c.adf_t < -3.41 ? '' : 'red' },
+    { l:'Half-life (days)', v: c.half_life ?? 'n/a', cls: c.half_life && c.half_life < 20 ? '' : 'gold' },
+  ].map(s => `<div class="stat-chip"><div class="sc-label">${s.l}</div><div class="sc-val ${s.cls||''}">${s.v}</div></div>`).join('');
+
+  // Spread chart with ±1 std bands
+  destroyChart('spread');
+  const resid = c.residuals;
+  const mu    = resid.reduce((a,b)=>a+b,0)/resid.length;
+  const std   = Math.sqrt(resid.reduce((a,b)=>a+(b-mu)**2,0)/resid.length);
+  const step  = Math.max(1, Math.floor(resid.length/300));
+  const labels= c.dates.filter((_,i)=>i%step===0);
+  const vals  = resid.filter((_,i)=>i%step===0);
+
+  charts['spread'] = new Chart(document.getElementById('spread-chart'), {
+    type:'line',
+    data:{ labels, datasets:[
+      { label:'Spread', data:vals, borderColor:'#6c3483', borderWidth:1.5, pointRadius:0, fill:false, tension:0.2 },
+      { label:'+1σ', data:vals.map(()=>std),  borderColor:'rgba(0,0,0,0.15)', borderWidth:1, borderDash:[4,3], pointRadius:0, fill:false },
+      { label:'-1σ', data:vals.map(()=>-std), borderColor:'rgba(0,0,0,0.15)', borderWidth:1, borderDash:[4,3], pointRadius:0, fill:false },
+      { label:'Zero', data:vals.map(()=>0),   borderColor:'rgba(0,0,0,0.1)', borderWidth:1, pointRadius:0, fill:false },
+    ]},
+    options: chartOpts('Spread (log residual)', 'v=>v.toFixed(3)')
+  });
+}
+
+// ── Z-score strategy ───────────────────────────────────────────────────────
+function renderZscore() {
+  const z = R.zscore, k = R.kalman;
+  document.getElementById('zscore-stats').innerHTML = [
+    { l:'Total Return',  v: z.total_return+'%', cls: z.total_return > 0 ? '' : 'red' },
+    { l:'Sharpe Ratio',  v: z.sharpe,           cls: z.sharpe > 0.5 ? '' : 'gold' },
+    { l:'No. Trades',    v: z.n_trades,         cls:'' },
+    { l:'Entry |z|',     v: '±'+z.entry_z,      cls:'' },
+    { l:'Exit |z|',      v: '±'+z.exit_z,       cls:'' },
+    { l:'Kalman β now',  v: k.current_beta,     cls:'blue' },
+  ].map(s => `<div class="stat-chip"><div class="sc-label">${s.l}</div><div class="sc-val ${s.cls||''}">${s.v}</div></div>`).join('');
+
+  const step = Math.max(1, Math.floor(k.betas.length/300));
+
+  // Kalman beta chart
+  destroyChart('kalman');
+  charts['kalman'] = new Chart(document.getElementById('kalman-chart'), {
+    type:'line',
+    data:{ labels: k.dates_ds, datasets:[
+      { label:'Kalman β', data:k.betas_ds, borderColor:'#0097a7', borderWidth:2, pointRadius:0, fill:false, tension:0.3 },
+    ]},
+    options: chartOpts('Hedge Ratio β', 'v=>v.toFixed(3)')
+  });
+
+  // Z-score chart with signals
+  destroyChart('zscore');
+  const sigEntryLong  = z.dates.map((d,i) => z.z_score[i] !== null && z.z_score[i] < -z.entry_z && z.position && z.position[i] === 1 ? z.z_score[i] : null);
+  const sigEntryShort = z.dates.map((d,i) => z.z_score[i] !== null && z.z_score[i] > z.entry_z && z.position && z.position[i] === -1 ? z.z_score[i] : null);
+
+  charts['zscore'] = new Chart(document.getElementById('zscore-chart'), {
+    type:'line',
+    data:{ labels:z.dates, datasets:[
+      { label:'Z-Score', data:z.z_score, borderColor:'#1a3a6b', borderWidth:2, pointRadius:0, fill:false, tension:0.2 },
+      { label:'+2σ entry', data:z.dates.map(()=>z.entry_z),   borderColor:'rgba(192,57,43,0.4)', borderWidth:1, borderDash:[4,3], pointRadius:0, fill:false },
+      { label:'-2σ entry', data:z.dates.map(()=>-z.entry_z),  borderColor:'rgba(26,74,58,0.4)',  borderWidth:1, borderDash:[4,3], pointRadius:0, fill:false },
+      { label:'Long entry', data:sigEntryLong,  borderColor:'#1a4a3a', backgroundColor:'#1a4a3a', borderWidth:0, pointRadius:5, pointStyle:'triangle', showLine:false },
+      { label:'Short entry', data:sigEntryShort, borderColor:'#c0392b', backgroundColor:'#c0392b', borderWidth:0, pointRadius:5, pointStyle:'rectRot', showLine:false },
+    ]},
+    options: chartOpts('Z-Score', 'v=>v!==null?v.toFixed(2):""')
+  });
+
+  // Equity curve
+  destroyChart('equity');
+  charts['equity'] = new Chart(document.getElementById('equity-chart'), {
+    type:'line',
+    data:{ labels:z.equity_dates, datasets:[
+      { label:'Strategy P&L', data:z.equity, borderColor:'#1a4a3a', backgroundColor:'rgba(26,74,58,0.07)', borderWidth:2.5, pointRadius:0, fill:true, tension:0.2 },
+      { label:'Flat (1.0)',   data:z.equity_dates.map(()=>1), borderColor:'rgba(0,0,0,0.1)', borderWidth:1, borderDash:[4,3], pointRadius:0, fill:false },
+    ]},
+    options: chartOpts('Cumulative P&L', 'v=>v.toFixed(3)')
+  });
+
+  // Signal table
+  const recentSignals = (z.signals || []).slice(-12).reverse();
+  document.getElementById('signal-body').innerHTML = recentSignals.map(s => {
+    const cls  = s.type==='entry_long'?'sig-long':s.type==='entry_short'?'sig-short':'sig-exit';
+    const label= s.type==='entry_long'?'▲ Long spread':s.type==='entry_short'?'▼ Short spread':'● Exit';
+    const meaning = s.type==='entry_long'  ? 'Spread too low — buy A, sell B' :
+                    s.type==='entry_short' ? 'Spread too wide — sell A, buy B' :
+                                             'Spread normalised — close position';
+    return `<tr><td>${s.date}</td><td class="${cls}">${label}</td><td>${s.z}</td><td style="color:var(--muted);font-size:10px">${meaning}</td></tr>`;
+  }).join('');
+}
+
+// ── Chart helper ──────────────────────────────────────────────────────────
+function chartOpts(yLabel, cbStr) {
+  return {
+    responsive:true, interaction:{mode:'index',intersect:false},
+    plugins:{
+      legend:{labels:{color:'#999',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:8},
+        filter: item => item.label !== '+1σ' && item.label !== '-1σ' && item.label !== 'Zero' && item.label !== 'Flat (1.0)' && item.label !== '+2σ entry' && item.label !== '-2σ entry' && item.label !== 'Upper band' && item.label !== 'Lower band'},
+      tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,
+        titleFont:{family:'JetBrains Mono',size:10},bodyFont:{family:'JetBrains Mono',size:11},
+        callbacks:{label: c => c.parsed.y !== null ? `  ${c.dataset.label}: ${c.parsed.y.toFixed(3)}` : null}}
+    },
+    scales:{
+      x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+      y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10}},
+        title:{display:true,text:yLabel,color:'#999',font:{family:'JetBrains Mono',size:10}}}
+    }
+  };
+}
+
+function destroyChart(id) { if(charts[id]){charts[id].destroy();delete charts[id];} }
+
+// ── Ask Claude ────────────────────────────────────────────────────────────
+function askClaude(section) {
+  if (!R) return;
+  const btn = document.getElementById(`ai-${section==='har_rv'?'har':section==='zscore'?'zscore':section}-btn`);
+  const out = document.getElementById(`ai-${section==='har_rv'?'har':section==='zscore'?'zscore':section}-out`);
+  btn.disabled = true; btn.textContent = 'Writing...';
+  out.style.display = 'block';
+  out.innerHTML = '<span class="ai-cursor"></span>';
+  let text = '';
+
+  fetch('/api/ts/explain', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ section, result: R })
+  }).then(res => {
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    function pump() {
+      reader.read().then(({done,value}) => {
+        if (done) return;
+        dec.decode(value).split('\n').forEach(line => {
+          if (!line.startsWith('data: ')) return;
+          const chunk = line.slice(6);
+          if (chunk === '[DONE]') {
+            btn.disabled = false; btn.textContent = '↺ Ask Again';
+            const cur = out.querySelector('.ai-cursor'); if (cur) cur.remove(); return;
+          }
+          if (chunk.startsWith('[ERROR]')) {
+            out.innerHTML = `<span style="color:var(--red)">${chunk.replace('[ERROR] ','')}</span>`;
+            btn.disabled = false; btn.textContent = 'Ask Claude →'; return;
+          }
+          text += chunk.replace(/\|\|/g, '\n');
+          out.innerHTML = text.split('\n\n').filter(p=>p.trim()).map(p=>`<p style="margin-bottom:10px">${p.replace(/\n/g,'<br>')}</p>`).join('') + '<span class="ai-cursor"></span>';
+        });
+        pump();
+      });
+    }
+    pump();
+  }).catch(e => { out.innerHTML = `<span style="color:var(--red)">Error: ${e.message}</span>`; btn.disabled=false; btn.textContent='Ask Claude →'; });
+}
+</script>
+</body>
+</html>

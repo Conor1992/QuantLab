@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Factor Analyzer — CostelloeLabs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --green:#1a4a3a; --green-bg:#e8f0ed; --gold:#b8960c; --gold-bg:#fdf6e3;
+      --red:#c0392b; --red-bg:#fdf0ee; --blue:#1a3a6b; --purple:#6c3483;
+      --text:#111; --muted:#555; --faint:#999; --border:#e0e0e0;
+      --bg:#fff; --off:#f7f7f5; --radius:6px;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); }
+
+    .page { max-width:1100px; margin:0 auto; padding:36px 48px 80px; }
+    .eyebrow { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); margin-bottom:6px; }
+    .page-title { font-size:clamp(24px,3vw,38px); font-weight:900; letter-spacing:-.03em; margin-bottom:8px; }
+    .page-sub { font-size:13px; color:var(--muted); line-height:1.6; max-width:540px; margin-bottom:28px; }
+    .slabel { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--faint); margin-bottom:8px; }
+
+    /* ── Search bar ── */
+    .search-row { display:flex; gap:8px; align-items:center; margin-bottom:20px; flex-wrap:wrap; }
+    .ticker-input {
+      font-family:'JetBrains Mono',monospace; font-size:14px; font-weight:600;
+      background:var(--bg); border:2px solid var(--border); color:var(--text);
+      padding:10px 16px; border-radius:var(--radius); outline:none; width:140px;
+      text-transform:uppercase; transition:border-color .15s; letter-spacing:.06em;
+    }
+    .ticker-input:focus { border-color:var(--green); }
+    .ticker-input::placeholder { font-weight:400; letter-spacing:0; text-transform:none; color:#ccc; }
+    .years-select {
+      font-family:'JetBrains Mono',monospace; font-size:12px;
+      background:var(--bg); border:1.5px solid var(--border); color:var(--text);
+      padding:10px 12px; border-radius:var(--radius); outline:none; cursor:pointer;
+    }
+    .analyse-btn {
+      font-family:'Inter',sans-serif; font-size:13px; font-weight:700;
+      background:var(--green); color:#fff; border:none;
+      padding:11px 24px; border-radius:var(--radius); cursor:pointer; transition:all .15s;
+    }
+    .analyse-btn:hover { background:#0f2d24; }
+    .analyse-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+
+    /* ── Recent tickers ── */
+    .recent-row { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:28px; }
+    .recent-chip {
+      font-family:'JetBrains Mono',monospace; font-size:11px;
+      background:var(--off); border:1px solid var(--border); color:var(--muted);
+      padding:5px 10px; border-radius:999px; cursor:pointer; transition:all .15s;
+    }
+    .recent-chip:hover { border-color:var(--green); color:var(--green); }
+    .recent-chip .rc-r2 { color:var(--faint); font-size:9px; margin-left:4px; }
+
+    /* ── Company header ── */
+    .company-header { background:var(--off); border:1px solid var(--border); border-radius:10px; padding:20px 24px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; }
+    .ch-name { font-size:18px; font-weight:900; letter-spacing:-.02em; margin-bottom:2px; }
+    .ch-meta { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted); }
+    .ch-badges { display:flex; gap:6px; flex-wrap:wrap; }
+    .badge { font-family:'JetBrains Mono',monospace; font-size:10px; padding:4px 10px; border-radius:3px; border:1px solid; }
+    .badge-r2    { color:var(--green); border-color:#c0d8cf; background:var(--green-bg); }
+    .badge-alpha { color:var(--blue); border-color:#b0c4de; background:#e8edf5; }
+    .badge-alpha.neg { color:var(--red); border-color:#f0c8c4; background:var(--red-bg); }
+    .badge-idio  { color:var(--gold); border-color:#e8d08a; background:var(--gold-bg); }
+
+    /* ── Factor bars ── */
+    .factor-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+    .chart-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:20px; position:relative; }
+    .chart-card.full { grid-column:1/-1; }
+    .chart-ttl { font-size:13px; font-weight:800; letter-spacing:-.01em; margin-bottom:2px; }
+    .chart-sub { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-bottom:14px; }
+    .chart-overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--faint); border-radius:10px; background:var(--bg); z-index:2; }
+
+    /* ── Factor table ── */
+    .factor-table { width:100%; border-collapse:collapse; font-family:'JetBrains Mono',monospace; font-size:12px; }
+    .factor-table th { font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); padding:7px 10px; text-align:left; border-bottom:1px solid var(--border); background:var(--bg); }
+    .factor-table td { padding:8px 10px; border-bottom:1px solid var(--border); }
+    .factor-table tr:last-child td { border-bottom:none; }
+    .sig-3 { color:var(--green); font-weight:700; }
+    .sig-2 { color:#2d7d52; font-weight:600; }
+    .sig-1 { color:#4a8a6a; }
+    .insig { color:var(--faint); }
+    .beta-bar { display:flex; align-items:center; gap:6px; }
+    .beta-track { flex:1; height:6px; background:var(--off); border-radius:3px; overflow:hidden; position:relative; }
+    .beta-fill { height:100%; border-radius:3px; position:absolute; }
+
+    /* ── AI section ── */
+    .ai-section { border:1.5px solid var(--border); border-radius:10px; overflow:hidden; margin-bottom:14px; }
+    .ai-hdr { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--border); background:var(--off); flex-wrap:wrap; gap:8px; }
+    .ai-btn { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; background:var(--green); color:#fff; border:none; padding:8px 16px; border-radius:999px; cursor:pointer; transition:all .15s; }
+    .ai-btn:hover { background:#0f2d24; }
+    .ai-btn:disabled { background:var(--border); color:var(--faint); cursor:not-allowed; }
+    .ai-out { padding:20px; font-size:14px; line-height:1.8; color:var(--text); min-height:70px; }
+    .ai-placeholder { color:var(--faint); font-style:italic; font-size:13px; }
+    .ai-cursor { display:inline-block; width:2px; height:1em; background:var(--green); margin-left:2px; animation:blink .7s ease-in-out infinite; vertical-align:text-bottom; }
+    .ai-badge { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); margin-top:10px; padding-top:8px; border-top:1px solid var(--border); }
+
+    /* ── Loading state ── */
+    .loading-msg { font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--faint); padding:40px; text-align:center; display:none; }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+    @media(max-width:960px){
+   .nav-apps { display:none; }
+      .page { padding:20px 16px 60px; }
+      .factor-grid { grid-template-columns:1fr; }
+    }
+
+    nav {
+      display:grid;
+      grid-template-columns:auto 1fr auto;
+      align-items:center;
+      padding:0 24px;
+      height:56px;
+      border-bottom:1px solid var(--border);
+      position:sticky; top:0; z-index:100; background:var(--bg);
+      gap:12px;
+    }
+    .nav-logo { font-weight:800; font-size:17px; color:var(--green); text-decoration:none; letter-spacing:-.01em; white-space:nowrap; }
+    .nav-logo span { color:var(--gold); }
+    .nav-centre { display:flex; gap:2px; justify-content:center; flex-wrap:wrap; }
+    .nav-link {
+      font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500;
+      color:var(--muted); text-decoration:none; padding:5px 9px;
+      border-radius:var(--radius); border:1px solid transparent; transition:all .15s;
+      white-space:nowrap;
+    }
+    .nav-link:hover { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; }
+    .nav-link.active { color:var(--green); background:var(--green-bg); border-color:#c0d8cf; font-weight:600; }
+    .nav-right { display:flex; justify-content:flex-end; white-space:nowrap; }
+    .nav-home { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--faint); text-decoration:none; transition:color .15s; }
+    .nav-home:hover { color:var(--green); }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">Costelloe<span>Labs</span></a>
+  <div class="nav-centre">
+    <a class="nav-link" href="/dashboard">RTR</a>
+    <a class="nav-link" href="/yield-curve">Yield Curve</a>
+    <a class="nav-link" href="/vol-surface">Vol Surface</a>
+    <a class="nav-link active" href="/factor-analyzer">Factor</a>
+    <a class="nav-link" href="/correlations">Correlations</a>
+    <a class="nav-link" href="/momentum">Momentum</a>
+    <a class="nav-link" href="/monte-carlo">Monte Carlo</a>
+    <a class="nav-link" href="/vol-targeting">Vol Targeting</a>
+  </div>
+  <div class="nav-right">
+    <a class="nav-home" href="/">← All Apps</a>
+  </div>
+</nav>
+
+<div class="page">
+
+  <div class="eyebrow">// 04 — Equities</div>
+  <h1 class="page-title">Factor Exposure Analyzer</h1>
+  <p class="page-sub">Enter any stock ticker. We run OLS regression against 5 factor proxies — Market, Value, Size, Momentum and Low Volatility — and show what drives its returns. Claude explains the factor profile in plain English.</p>
+
+  <!-- Search -->
+  <div class="slabel">// Enter ticker</div>
+  <div class="search-row">
+    <input class="ticker-input" id="ticker-input" type="text" placeholder="e.g. AAPL" maxlength="8"
+           onkeydown="if(event.key==='Enter') runAnalysis()"/>
+    <select class="years-select" id="years-select">
+      <option value="1">1 year</option>
+      <option value="2" selected>2 years</option>
+      <option value="3">3 years</option>
+      <option value="5">5 years</option>
+    </select>
+    <button class="analyse-btn" id="analyse-btn" onclick="runAnalysis()">Analyse →</button>
+  </div>
+
+  <!-- Recent tickers -->
+  <div id="recent-row" class="recent-row"></div>
+
+  <!-- Loading -->
+  <div class="loading-msg" id="loading-msg">Running OLS regression · fetching factor ETF returns · this takes ~10 seconds...</div>
+
+  <!-- Results (hidden until analysis runs) -->
+  <div id="results-section" style="display:none">
+
+    <!-- Company header -->
+    <div class="company-header" id="company-header"></div>
+
+    <!-- Factor charts grid -->
+    <div class="factor-grid">
+
+      <!-- Factor loadings bar chart -->
+      <div class="chart-card">
+        <div class="chart-ttl">Factor Loadings (β)</div>
+        <div class="chart-sub">Sensitivity to each factor · bars show β coefficient · * = statistically significant</div>
+        <div class="chart-overlay" id="bar-overlay" style="display:none">Loading...</div>
+        <canvas id="bar-chart" style="height:260px"></canvas>
+      </div>
+
+      <!-- R² breakdown pie -->
+      <div class="chart-card">
+        <div class="chart-ttl">Return Attribution</div>
+        <div class="chart-sub">What % of returns each factor explains · remainder = idiosyncratic</div>
+        <div class="chart-overlay" id="pie-overlay" style="display:none">Loading...</div>
+        <canvas id="pie-chart" style="height:260px"></canvas>
+      </div>
+
+      <!-- Rolling factor exposures -->
+      <div class="chart-card full">
+        <div class="chart-ttl">Rolling Factor Exposures (126-day window)</div>
+        <div class="chart-sub">How factor loadings have changed over time · select factors to show</div>
+        <div id="rolling-factor-btns" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div>
+        <div class="chart-overlay" id="rolling-overlay" style="display:none">Loading...</div>
+        <canvas id="rolling-chart" style="height:240px"></canvas>
+      </div>
+
+    </div>
+
+    <!-- Factor table -->
+    <div class="chart-card" style="margin-bottom:14px">
+      <div class="chart-ttl" style="margin-bottom:10px">Factor Statistics</div>
+      <table class="factor-table" id="factor-table">
+        <thead>
+          <tr>
+            <th>Factor</th>
+            <th>Beta (β)</th>
+            <th>t-statistic</th>
+            <th>p-value</th>
+            <th>Significance</th>
+            <th>Exposure bar</th>
+          </tr>
+        </thead>
+        <tbody id="factor-tbody"></tbody>
+      </table>
+    </div>
+
+    <!-- AI explanation -->
+    <div class="ai-section">
+      <div class="ai-hdr">
+        <div>
+          <div class="eyebrow" style="margin-bottom:2px">// AI Analysis</div>
+          <div style="font-size:14px;font-weight:800;letter-spacing:-.01em">Factor Profile Interpretation</div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);margin-top:2px">Claude explains what these factor exposures reveal about this stock</div>
+        </div>
+        <button class="ai-btn" id="ai-btn" onclick="explainFactors()">
+          <span id="ai-btn-text">✦ Explain this profile</span>
+        </button>
+      </div>
+      <div class="ai-out" id="ai-out">
+        <span class="ai-placeholder">Run an analysis first, then click to get a quant research interpretation of the factor exposures.</span>
+      </div>
+    </div>
+
+  </div><!-- /results -->
+
+</div><!-- /page -->
+
+<script>
+const S = {
+  results: null,
+  rollingChart: null, barChart: null, pieChart: null,
+  activeRollingFactors: new Set(['market','momentum']),
+};
+
+const FACTOR_META = {
+  market:   { label:'Market Beta',   colour:'#1a4a3a' },
+  value:    { label:'Value (HML)',   colour:'#b8960c' },
+  size:     { label:'Size (SMB)',    colour:'#6c3483' },
+  momentum: { label:'Momentum',     colour:'#c0392b' },
+  lowvol:   { label:'Low Vol',      colour:'#1a3a6b' },
+};
+
+// ── Load recent tickers ───────────────────────────────────────────────────
+async function loadRecent(){
+  try{
+    const json=await fetch('/api/factors/recent').then(r=>r.json());
+    if(!json.length) return;
+    document.getElementById('recent-row').innerHTML=
+      `<span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);padding:5px 0">Recent:</span>`+
+      json.map(t=>`
+        <button class="recent-chip" onclick="quickAnalyse('${t.ticker}')">
+          ${t.ticker}
+          <span class="rc-r2">R²=${(t.r_squared*100).toFixed(0)}%</span>
+        </button>`).join('');
+  }catch(e){}
+}
+
+function quickAnalyse(ticker){
+  document.getElementById('ticker-input').value=ticker;
+  runAnalysis();
+}
+
+// ── Run analysis ──────────────────────────────────────────────────────────
+async function runAnalysis(){
+  const ticker=document.getElementById('ticker-input').value.trim().toUpperCase();
+  const years =+document.getElementById('years-select').value;
+  if(!ticker){ document.getElementById('ticker-input').focus(); return; }
+
+  const btn=document.getElementById('analyse-btn');
+  btn.disabled=true; btn.textContent='Analysing...';
+  document.getElementById('loading-msg').style.display='block';
+  document.getElementById('results-section').style.display='none';
+
+  try{
+    const res=await fetch('/api/factors/analyse',{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ticker,years})
+    });
+    const json=await res.json();
+    if(json.error) throw new Error(json.error);
+
+    S.results=json;
+    document.getElementById('loading-msg').style.display='none';
+    document.getElementById('results-section').style.display='block';
+    renderResults(json);
+    loadRecent();
+
+  }catch(e){
+    document.getElementById('loading-msg').style.display='none';
+    document.getElementById('loading-msg').style.display='block';
+    document.getElementById('loading-msg').textContent='Error: '+e.message;
+    document.getElementById('loading-msg').style.color='var(--red)';
+  }finally{
+    btn.disabled=false; btn.textContent='Analyse →';
+  }
+}
+
+// ── Render results ────────────────────────────────────────────────────────
+function renderResults(r){
+  const fnames=r.factor_names||[];
+
+  // Company header
+  const alphaSign=r.alpha_annual>=0?'+':'';
+  const alphaCls=r.alpha_annual>=0?'badge-alpha':'badge-alpha neg';
+  document.getElementById('company-header').innerHTML=`
+    <div>
+      <div class="ch-name">${r.company_name||r.ticker} <span style="font-weight:400;color:var(--muted);font-size:14px">(${r.ticker})</span></div>
+      <div class="ch-meta">${r.sector||'Unknown sector'}  ·  ${r.years}yr analysis  ·  ${r.total_obs} daily observations${r.cached?' · from cache':''}</div>
+    </div>
+    <div class="ch-badges">
+      <span class="badge badge-r2">R² = ${(r.r_squared*100).toFixed(1)}%</span>
+      <span class="badge ${alphaCls}">α = ${alphaSign}${(r.alpha_annual*100).toFixed(2)}%/yr ${r.alpha_pvalue<0.05?'(sig)':'(insig)'}</span>
+      <span class="badge badge-idio">Idio Vol = ${(r.residual_std*100).toFixed(1)}%/yr</span>
+    </div>`;
+
+  // Factor loadings bar chart
+  if(S.barChart){S.barChart.destroy();S.barChart=null;}
+  const barCtx=document.getElementById('bar-chart');
+  const betas =fnames.map(f=>r.loadings[f]||0);
+  const bColors=fnames.map((f,i)=>betas[i]>=0?FACTOR_META[f]?.colour||'#1a4a3a':'#c0392b');
+  const bAlpha=fnames.map((f)=>(r.p_values[f]||1)<0.05?'CC':'55');
+  S.barChart=new Chart(barCtx,{type:'bar',
+    data:{labels:fnames.map(f=>FACTOR_META[f]?.label||f),
+      datasets:[{data:betas,backgroundColor:fnames.map((f,i)=>bColors[i]+(bAlpha[i])),
+        borderColor:bColors,borderWidth:2,borderRadius:4}]},
+    options:{indexAxis:'y',responsive:true,
+      plugins:{legend:{display:false},tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,
+        titleColor:'#333',padding:10,titleFont:{family:'JetBrains Mono',size:11},bodyFont:{family:'JetBrains Mono',size:12,weight:'600'},
+        callbacks:{label:c=>`  β = ${c.parsed.x.toFixed(4)}  (p=${(r.p_values[fnames[c.dataIndex]]||1).toFixed(4)})`}}},
+      scales:{
+        x:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},callback:v=>v.toFixed(2)},
+           title:{display:true,text:'Factor Beta (β)',color:'#999',font:{family:'JetBrains Mono',size:10}}},
+        y:{grid:{display:false},ticks:{color:'#555',font:{family:'Inter',size:12,weight:'600'}}}
+      }
+    }
+  });
+
+  // Attribution pie chart
+  if(S.pieChart){S.pieChart.destroy();S.pieChart=null;}
+  const pieCtx=document.getElementById('pie-chart');
+  const totalR2=r.r_squared;
+  const factorShare=fnames.map(f=>{
+    const b=r.loadings[f]||0;
+    return Math.abs(b)*Math.abs(b)*0.01; // simplified proportional attribution
+  });
+  const factorSum=factorShare.reduce((a,b)=>a+b,0)||1;
+  const scaledShares=factorShare.map(s=>(s/factorSum)*totalR2*100);
+  const idioShare=Math.max(0,(1-totalR2)*100);
+  S.pieChart=new Chart(pieCtx,{type:'doughnut',
+    data:{
+      labels:[...fnames.map(f=>FACTOR_META[f]?.label||f),'Idiosyncratic'],
+      datasets:[{data:[...scaledShares,idioShare],
+        backgroundColor:[...fnames.map(f=>FACTOR_META[f]?.colour||'#999'),'#e0e0e0'],
+        borderWidth:2,borderColor:'#fff',hoverOffset:4}]
+    },
+    options:{responsive:true,cutout:'60%',
+      plugins:{legend:{position:'right',labels:{color:'#555',font:{family:'JetBrains Mono',size:10},boxWidth:12,padding:8}},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,padding:10,
+          bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.label}: ${c.parsed.toFixed(1)}%`}}}
+    }
+  });
+
+  // Factor statistics table
+  document.getElementById('factor-tbody').innerHTML=fnames.map(f=>{
+    const b=r.loadings[f]||0, t=r.t_stats[f]||0, p=r.p_values[f]||1;
+    const sigClass=p<0.001?'sig-3':p<0.01?'sig-2':p<0.05?'sig-1':'insig';
+    const sigLabel=p<0.001?'*** p<0.001':p<0.01?'** p<0.01':p<0.05?'* p<0.05':'n.s.';
+    const barW=Math.min(100,Math.abs(b)*100);
+    const barColor=b>=0?(FACTOR_META[f]?.colour||'#1a4a3a'):'#c0392b';
+    const barLeft=b>=0?'50%':'calc(50% - '+barW/2+'%)';
+    return `<tr>
+      <td style="font-weight:600">${FACTOR_META[f]?.label||f}</td>
+      <td class="${b>=0?'':'insig'}" style="color:${b>=0?FACTOR_META[f]?.colour||'var(--green)':'var(--red)'};font-weight:600">${b>=0?'+':''}${b.toFixed(4)}</td>
+      <td>${t.toFixed(3)}</td>
+      <td>${p.toFixed(4)}</td>
+      <td class="${sigClass}">${sigLabel}</td>
+      <td style="min-width:100px">
+        <div class="beta-track">
+          <div class="beta-fill" style="width:${barW/2}%;left:${b>=0?'50%':'calc(50% - '+barW/2+'%)'}%;background:${barColor};opacity:0.7"></div>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  // Rolling chart
+  renderRolling(r.rolling||[], fnames);
+
+  // AI button
+  document.getElementById('ai-out').innerHTML='<span class="ai-placeholder">Click to get a quant research interpretation of these factor exposures.</span>';
+  document.getElementById('ai-btn').disabled=false;
+  document.getElementById('ai-btn-text').textContent='✦ Explain this profile';
+}
+
+// ── Rolling chart ─────────────────────────────────────────────────────────
+function renderRolling(rolling, fnames){
+  if(!rolling.length){
+    document.getElementById('rolling-overlay').style.display='flex';
+    document.getElementById('rolling-overlay').textContent='Not enough data for rolling analysis';
+    return;
+  }
+  document.getElementById('rolling-overlay').style.display='none';
+
+  // Build factor toggle buttons
+  const btnEl=document.getElementById('rolling-factor-btns');
+  btnEl.innerHTML=fnames.map(f=>`
+    <button onclick="toggleRollingFactor('${f}',this)"
+      style="font-family:'JetBrains Mono',monospace;font-size:10px;padding:4px 9px;border-radius:var(--radius);cursor:pointer;transition:all .15s;border:1.5px solid ${FACTOR_META[f]?.colour||'#999'};background:${S.activeRollingFactors.has(f)?FACTOR_META[f]?.colour||'#999':'#fff'};color:${S.activeRollingFactors.has(f)?'#fff':FACTOR_META[f]?.colour||'#999'}"
+      id="rfbtn-${f}">${FACTOR_META[f]?.label||f}</button>`).join('');
+
+  drawRolling(rolling, fnames);
+}
+
+function toggleRollingFactor(f, btn){
+  if(S.activeRollingFactors.has(f)) S.activeRollingFactors.delete(f);
+  else S.activeRollingFactors.add(f);
+  const colour=FACTOR_META[f]?.colour||'#999';
+  const active=S.activeRollingFactors.has(f);
+  btn.style.background=active?colour:'#fff'; btn.style.color=active?'#fff':colour;
+  drawRolling(S.results.rolling||[], S.results.factor_names||[]);
+}
+
+function drawRolling(rolling, fnames){
+  const canvas=document.getElementById('rolling-chart');
+  if(S.rollingChart){S.rollingChart.destroy();S.rollingChart=null;}
+  const labels=rolling.map(r=>r.date);
+  const datasets=fnames.filter(f=>S.activeRollingFactors.has(f)).map(f=>({
+    label:FACTOR_META[f]?.label||f,
+    data:rolling.map(r=>r[f]??null),
+    borderColor:FACTOR_META[f]?.colour||'#999',
+    backgroundColor:'transparent', borderWidth:2, pointRadius:0,
+    tension:0.3, fill:false,
+  }));
+  S.rollingChart=new Chart(canvas,{type:'line',data:{labels,datasets},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false},
+        tooltip:{backgroundColor:'#fff',borderColor:'#e0e0e0',borderWidth:1,
+          titleColor:'#999',padding:10,titleFont:{family:'JetBrains Mono',size:11},bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`  ${c.dataset.label}: ${c.parsed.y?.toFixed(3)}`}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}},
+        y:{grid:{color:'#f5f5f5'},ticks:{color:'#bbb',font:{family:'JetBrains Mono',size:10},callback:v=>v.toFixed(2)},
+          title:{display:true,text:'Factor β',color:'#999',font:{family:'JetBrains Mono',size:10}}}}
+    }
+  });
+}
+
+// ── AI explanation ────────────────────────────────────────────────────────
+function explainFactors(){
+  if(!S.results) return;
+  const btn=document.getElementById('ai-btn'), out=document.getElementById('ai-out');
+  btn.disabled=true; document.getElementById('ai-btn-text').textContent='Analysing...';
+  out.innerHTML='<span class="ai-cursor"></span>';
+  let text='',cachedAt='',cachedModel='';
+  fetch('/api/factors/explain',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({analysis_id:S.results.analysis_id,results:S.results})
+  }).then(res=>{
+    const reader=res.body.getReader(),dec=new TextDecoder();
+    function pump(){reader.read().then(({done,value})=>{
+      if(done) return;
+      dec.decode(value).split('\n').forEach(line=>{
+        if(!line.startsWith('data: ')) return;
+        const chunk=line.slice(6);
+        if(chunk==='[DONE]'){
+          btn.disabled=false; document.getElementById('ai-btn-text').textContent='↺ Regenerate';
+          const cur=out.querySelector('.ai-cursor'); if(cur) cur.remove();
+          let badge=`<div class="ai-badge">✦ Saved · ${cachedModel||'claude-sonnet-4-6'}`;
+          if(cachedAt) badge+=` · Cache (${new Date(cachedAt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})})`;
+          out.innerHTML+=badge+'</div>'; return;
+        }
+        if(chunk.startsWith('[CACHED]')){const p=chunk.split('|');cachedAt=p[1]||'';cachedModel=p[2]||'';return;}
+        if(chunk.startsWith('[ERROR]')){out.innerHTML=`<span style="color:var(--red)">${chunk.replace('[ERROR] ','')}</span>`;btn.disabled=false;document.getElementById('ai-btn-text').textContent='✦ Try again';return;}
+        text+=chunk.replace(/\|\|/g,'\n');
+        out.innerHTML=text.split('\n\n').filter(p=>p.trim()).map(p=>`<p style="margin-bottom:12px">${p.replace(/\n/g,'<br>')}</p>`).join('')+'<span class="ai-cursor"></span>';
+      });
+      pump();
+    });}
+    pump();
+  }).catch(e=>{out.innerHTML=`<span style="color:var(--red)">Error: ${e.message}</span>`;btn.disabled=false;document.getElementById('ai-btn-text').textContent='✦ Try again';});
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────
+loadRecent();
+document.getElementById('ticker-input').focus();
+</script>
+</body>
+</html>

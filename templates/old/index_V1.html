@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Costello Labs — Fed Funds Rate</title>
+
+  <!-- Chart.js — the charting library, loaded from a CDN (no install needed) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+  <style>
+    /* ── Reset & base ── */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Courier New', monospace;
+      background: #05070f;
+      color: #e8eaf0;
+      min-height: 100vh;
+      padding: 40px 24px;
+    }
+
+    /* ── Page layout ── */
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    /* ── Header ── */
+    header {
+      margin-bottom: 40px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      padding-bottom: 24px;
+    }
+
+    .lab-name {
+      font-size: 12px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.35);
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: normal;
+      letter-spacing: -0.01em;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: rgba(255,255,255,0.4);
+    }
+
+    /* ── Stats row ── */
+    .stats {
+      display: flex;
+      gap: 32px;
+      margin-bottom: 32px;
+    }
+
+    .stat {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.35);
+    }
+
+    .stat-value {
+      font-size: 22px;
+      color: #00e5a0;
+    }
+
+    .stat-value.negative { color: #ff3d5a; }
+
+    /* ── Chart card ── */
+    .chart-card {
+      background: #0c0f1e;
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 10px;
+      padding: 28px;
+      margin-bottom: 24px;
+    }
+
+    .chart-card canvas {
+      width: 100% !important;
+    }
+
+    /* ── Status bar ── */
+    .status {
+      font-size: 12px;
+      color: rgba(255,255,255,0.3);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #00e5a0;
+      animation: blink 2s ease-in-out infinite;
+    }
+
+    .status-dot.error { background: #ff3d5a; animation: none; }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.2; }
+    }
+
+    /* ── Loading / error states ── */
+    .loading {
+      text-align: center;
+      padding: 60px;
+      color: rgba(255,255,255,0.3);
+      font-size: 13px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+
+    <!-- Header -->
+    <header>
+      <div class="lab-name">Costello Labs</div>
+      <h1>Fed Funds Rate</h1>
+      <div class="subtitle">Effective Federal Funds Rate — source: FRED (St. Louis Fed)</div>
+    </header>
+
+    <!-- Stats — populated by JavaScript below -->
+    <div class="stats">
+      <div class="stat">
+        <span class="stat-label">Current Rate</span>
+        <span class="stat-value" id="stat-current">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">1 Year Ago</span>
+        <span class="stat-value" id="stat-year-ago">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Change (1yr)</span>
+        <span class="stat-value" id="stat-change">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Data Points</span>
+        <span class="stat-value" id="stat-count">—</span>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="chart-card">
+      <div class="loading" id="loading">Loading data from database...</div>
+      <canvas id="rateChart" style="display:none;"></canvas>
+    </div>
+
+    <!-- Status -->
+    <div class="status">
+      <div class="status-dot" id="status-dot"></div>
+      <span id="status-text">Connecting to API...</span>
+    </div>
+
+  </div><!-- /container -->
+
+  <script>
+    /*
+     * This runs in the browser after the page loads.
+     * It calls our Flask API endpoint, gets the JSON,
+     * then draws a Chart.js line chart with the data.
+     */
+
+    async function loadChart() {
+      try {
+        // ── 1. Fetch data from our Flask API ──
+        // fetch() is built into every modern browser — no library needed
+        const response = await fetch("/api/rates");
+
+        if (!response.ok) {
+          throw new Error(`API returned ${response.status}`);
+        }
+
+        const json = await response.json();
+        const data = json.data;   // array of {date, value} objects
+
+        // ── 2. Pull out dates and values for the chart ──
+        const labels = data.map(d => d.date);
+        const values = data.map(d => d.value);
+
+        // ── 3. Populate the stats row ──
+        const current  = values[values.length - 1];
+        const yearAgo  = values[values.length - 13] ?? values[0];  // ~12 months back
+        const change   = (current - yearAgo).toFixed(2);
+        const changeEl = document.getElementById("stat-change");
+
+        document.getElementById("stat-current").textContent  = current.toFixed(2) + "%";
+        document.getElementById("stat-year-ago").textContent = yearAgo.toFixed(2) + "%";
+        document.getElementById("stat-count").textContent    = json.count;
+        changeEl.textContent = (change >= 0 ? "+" : "") + change + "%";
+        changeEl.className   = "stat-value " + (change < 0 ? "negative" : "");
+
+        // ── 4. Draw the chart ──
+        document.getElementById("loading").style.display = "none";
+        const canvas = document.getElementById("rateChart");
+        canvas.style.display = "block";
+
+        new Chart(canvas, {
+          type: "line",
+          data: {
+            labels: labels,
+            datasets: [{
+              label:           "Fed Funds Rate (%)",
+              data:            values,
+              borderColor:     "#00e5a0",
+              backgroundColor: "rgba(0, 229, 160, 0.06)",
+              borderWidth:     2,
+              pointRadius:     0,         // hide dots — too many data points
+              pointHoverRadius: 5,
+              fill:            true,
+              tension:         0.3,       // slight curve on the line
+            }]
+          },
+          options: {
+            responsive: true,
+            interaction: {
+              mode:      "index",
+              intersect: false,           // tooltip appears when hovering anywhere on that x
+            },
+            plugins: {
+              legend: { display: false }, // we label it ourselves in the header
+              tooltip: {
+                backgroundColor: "#0c0f1e",
+                borderColor:     "rgba(255,255,255,0.1)",
+                borderWidth:     1,
+                titleColor:      "rgba(255,255,255,0.5)",
+                bodyColor:       "#00e5a0",
+                callbacks: {
+                  // Format tooltip value as "5.33%"
+                  label: ctx => " " + ctx.parsed.y.toFixed(2) + "%"
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid:   { color: "rgba(255,255,255,0.04)" },
+                ticks:  {
+                  color:         "rgba(255,255,255,0.3)",
+                  font:          { family: "Courier New", size: 11 },
+                  maxTicksLimit: 8,       // don't crowd the x axis
+                }
+              },
+              y: {
+                grid:   { color: "rgba(255,255,255,0.04)" },
+                ticks:  {
+                  color:    "rgba(255,255,255,0.3)",
+                  font:     { family: "Courier New", size: 11 },
+                  callback: val => val + "%"
+                }
+              }
+            }
+          }
+        });
+
+        // ── 5. Update status bar ──
+        document.getElementById("status-text").textContent =
+          `Live — ${json.count} observations loaded from macro.db`;
+
+      } catch (err) {
+        // Something went wrong — show the error clearly
+        document.getElementById("loading").textContent = "Error: " + err.message;
+        document.getElementById("loading").style.color = "#ff3d5a";
+        document.getElementById("status-dot").className  = "status-dot error";
+        document.getElementById("status-text").textContent = "Failed to load data";
+        console.error(err);
+      }
+    }
+
+    // Run as soon as the page loads
+    loadChart();
+  </script>
+
+</body>
+</html>
